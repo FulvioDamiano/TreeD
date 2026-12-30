@@ -62,4 +62,18 @@ export async function saveAndShare(filename: string, blob: Blob, title: string):
   return where;
 }
 
+/** Solo salvataggio, senza menu Condividi: nel browser scarica il file, su Android lo scrive in Documenti/TreeD. */
+export async function saveFile(filename: string, blob: Blob): Promise<string> {
+  if (!Capacitor.isNativePlatform()) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return 'Download avviato';
+  }
+  await writeChunked(`TreeD/${filename}`, Directory.Documents, blob);
+  return `Salvato in Documenti/TreeD/${filename}`;
+}
+
 export const safeName = (s: string) => s.replace(/[^\p{L}\p{N}\-_ ]/gu, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'percorso';

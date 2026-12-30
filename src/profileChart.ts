@@ -19,7 +19,8 @@ export function drawTrackProfile(c: HTMLCanvasElement, points: TrackPoint[], opt
   const cum = cumulative(points);
   const total = cum[cum.length - 1] || 1;
   const rs = resample(points, cum, Math.max(5, total / 500));
-  const muted = '#93a0ae';
+  const css = getComputedStyle(document.body);
+  const muted = css.getPropertyValue('--muted').trim() || '#93a0ae';
   ctx.font = '11px system-ui, sans-serif';
 
   if (rs.some((r) => r.ele == null)) {
@@ -53,7 +54,7 @@ export function drawTrackProfile(c: HTMLCanvasElement, points: TrackPoint[], opt
     const [a, b] = opts.range;
     const X = (d: number) => L + (d / total) * pw;
     const xa = X(cum[a]), xb = X(cum[b]);
-    ctx.fillStyle = 'rgba(11,22,32,0.72)';
+    ctx.fillStyle = css.getPropertyValue('--chart-mask').trim() || 'rgba(11,22,32,0.72)';
     ctx.fillRect(L, T, xa - L, ph);
     ctx.fillRect(xb, T, L + pw - xb, ph);
     for (const [x, col] of [[xa, '#22c55e'], [xb, '#ef4444']] as const) {
