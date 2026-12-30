@@ -196,7 +196,10 @@ document.body.classList.add('home');
     document.body.style.setProperty('--tabbar-h', `${bar.offsetHeight}px`);
   };
   const ro = new ResizeObserver(dock);
-  [bar, card, sheet].forEach((e) => ro.observe(e));
+  // border-box: lo spazio dei tasti di Android arriva come padding dopo l'avvio
+  [bar, card, sheet].forEach((e) => ro.observe(e, { box: 'border-box' }));
+  addEventListener('resize', dock);
+  [300, 1000, 2500].forEach((ms) => setTimeout(dock, ms));
 }
 
 // ---------------- posizione / segui ----------------
