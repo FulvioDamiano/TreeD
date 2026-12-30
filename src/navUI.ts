@@ -8,7 +8,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { bounds, dist, fmtDate, fmtDist, type TrackPoint } from './geo';
 import { parseGpx, toGpx } from './gpx';
 import { deleteRoute, getRoute, getState, listRoutes, putRoute, setState } from './db';
-import { joinSegments, routeStats, RouteFollower, segment, type LatLon, type Route, type SegMode, type Waypoint } from './route';
+import { isBike, joinSegments, overlapShare, PROFILES, routeStats, RouteFollower, segment, type LatLon, type Profile, type Route, type SegMode, type SegOpts, type Waypoint } from './route';
 import { setRoute } from './mapstyle';
 import { drawTrackProfile } from './profileChart';
 import { safeName, saveAndShare } from './files';
@@ -46,12 +46,12 @@ export const fmtHours = (ms: number) => {
 };
 const fmtClock = (t: number) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
-function statsHtml(s: Route['stats']) {
+function statsHtml(s: Route['stats'], bike = false) {
   return [
     ['Distanza', fmtDist(s.distance)],
     ['Salita', `${Math.round(s.gain)} m`],
     ['Discesa', `${Math.round(s.loss)} m`],
-    ['Tempo stimato', fmtHours(s.time)],
+    [bike ? 'Tempo in bici' : 'Tempo stimato', fmtHours(s.time)],
   ].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
 }
 
@@ -85,7 +85,7 @@ export async function openRoute(id: string) {
   D.showTab('route');
   shown = r;
   $('rtName').textContent = r.name;
-  $('rtStats').innerHTML = statsHtml(r.stats);
+  $('rtStats').innerHTML = statsHtml(r.stats, isBike(r.profile));
   $('btnRouteEdit').classList.toggle('hidden', r.source !== 'plan');
   $('btnNavStart').textContent = nav?.route.id === r.id ? '■ Termina navigazione' : '🧭 Inizia navigazione';
   drawTrackProfile($<HTMLCanvasElement>('rtProfile'), r.points);
@@ -104,14 +104,37 @@ export async function routeFromPoints(name: string, points: TrackPoint[], source
 }
 
 // ---------------- pianificazione ----------------
-interface Seg { mode: SegMode; actual: SegMode; pts: TrackPoint[] | null; token: object }
-let plan: { id?: string; name?: string; created?: number; wps: Waypoint[]; segs: Seg[]; mode: SegMode; history: { wps: Waypoint[]; segs: Seg[] }[] } | null = null;
+interface Seg {
+  mode: SegMode; actual: SegMode; pts: TrackPoint[] | null; token: object;
+  /** Variante BRouter scelta (0–3). */
+  alt: number;
+  /** Ritorno dell'anello in attesa che gli altri tratti siano pronti. */
+  waiting?: boolean;
+  /** Ritorno dell'anello sulla stessa strada dell'andata (nessuna alternativa ragionevole). */
+  retraced?: boolean;
+}
+interface PlanSnap { wps: Waypoint[]; segs: Seg[]; loop: boolean; profile: Profile }
+let plan: {
+  id?: string; name?: string; created?: number; wps: Waypoint[]; segs: Seg[]; mode: SegMode;
+  /** Anello: l'ultima tappa è una copia della partenza e il ritorno evita l'andata. */
+  loop: boolean;
+  profile: Profile;
+  history: PlanSnap[];
+} | null = null;
 let warnedFallback = false;
+/** Inquadra tutto l'anello appena il ritorno è calcolato. */
+let fitAfterLoop = false;
 /** Tappe come disegnate sulla mappa (agganciate all'inizio/fine dei tratti calcolati). */
 let shownWps: LatLon[] = [];
 
+const savedProfile = (): Profile => {
+  const p = localStorage.getItem('planProfile') as Profile;
+  return PROFILES.includes(p) ? p : 'hiking-mountain';
+};
+
 function startPlan(r?: Route) {
-  plan = { id: r?.id, name: r?.name, created: r?.created, wps: [], segs: [], mode: (localStorage.getItem('planMode') as SegMode) || 'trail', history: [] };
+  plan = { id: r?.id, name: r?.name, created: r?.created, wps: [], segs: [], mode: (localStorage.getItem('planMode') as SegMode) || 'trail',
+    loop: false, profile: r?.profile ?? savedProfile(), history: [] };
   warnedFallback = false;
   if (r) {
     plan.wps = r.waypoints.slice();
@@ -125,10 +148,14 @@ function startPlan(r?: Route) {
         if (d < bd) { bd = d; best = k; }
         if (bd < 2 && d > 500) break;
       }
+      // l'ultima tappa di un anello coincide con la partenza: il tratto arriva alla fine dei punti
+      if (i === plan.wps.length - 2) best = r.points.length - 1;
       const mode = r.modes[i] ?? 'trail';
-      plan.segs.push({ mode, actual: mode, pts: r.points.slice(from, best + 1), token: {} });
+      plan.segs.push({ mode, actual: mode, pts: r.points.slice(from, best + 1), token: {}, alt: 0 });
       from = best;
     }
+    const n = plan.wps.length;
+    plan.loop = r.loop ?? (n >= 3 && dist(plan.wps[0], plan.wps[n - 1]) < 5);
   }
   $('peTitle').textContent = r ? `Modifica: ${r.name}` : 'Nuovo percorso';
   // mappa poco inclinata: i tocchi cadono dove ti aspetti
@@ -139,13 +166,15 @@ function startPlan(r?: Route) {
 }
 
 function paintMode() {
-  document.querySelectorAll<HTMLButtonElement>('#peMode button').forEach((b) => b.classList.toggle('active', b.dataset.m === plan?.mode));
+  document.querySelectorAll<HTMLButtonElement>('#peMode button').forEach((b) => b.classList.toggle('active',
+    b.dataset.m === 'line' ? plan?.mode === 'line' : plan?.mode === 'trail' && (b.dataset.p ?? 'hiking-mountain') === plan?.profile));
+  $('btnPeLoop').classList.toggle('primary', !!plan?.loop);
 }
 
 /** Salva lo stato prima di una modifica, per poterla annullare. */
 function snapshot() {
   const pl = plan!;
-  pl.history.push({ wps: pl.wps.slice(), segs: pl.segs.map((s) => ({ ...s })) });
+  pl.history.push({ wps: pl.wps.slice(), segs: pl.segs.map((s) => ({ ...s })), loop: pl.loop, profile: pl.profile });
   if (pl.history.length > 50) pl.history.shift();
 }
 
@@ -154,9 +183,27 @@ function undo() {
   const h = pl?.history.pop();
   if (!pl || !h) return D.toast('Niente da annullare');
   pl.wps = h.wps;
+  pl.loop = h.loop;
+  pl.profile = h.profile;
   pl.segs = h.segs.map((s) => ({ ...s, token: {} }));
   pl.segs.forEach((s, i) => { if (!s.pts) computeSeg(i); });
+  paintMode();
   renderPlan();
+}
+
+const closingIdx = () => (plan?.loop ? plan.segs.length - 1 : -1);
+
+/** Opzioni di calcolo del tratto i: nel ritorno dell'anello si evita la strada già fatta. */
+function segOpts(i: number, alt = plan!.segs[i].alt): SegOpts {
+  const p = plan!;
+  const o: SegOpts = { profile: p.profile, alt };
+  if (i === closingIdx() && i > 0) {
+    const ref = joinSegments(p.segs.slice(0, i).map((s) => s.pts!));
+    o.avoid = ref;
+    // un ritorno più lungo del doppio dell'andata (+2 km) non è un anello sensato
+    o.maxLen = 2 * routeStats(ref).distance + 2000;
+  }
+  return o;
 }
 
 function computeSeg(i: number) {
@@ -165,22 +212,37 @@ function computeSeg(i: number) {
   const token = {};
   s.token = token;
   s.pts = null;
-  segment(p.wps[i], p.wps[i + 1], s.mode).then((r) => {
+  s.retraced = false;
+  const ci = closingIdx();
+  if (ci >= 0 && i !== ci) {
+    // cambia l'andata: il ritorno dell'anello va ricalcolato quando tutto è pronto
+    const c = p.segs[ci];
+    c.token = {}; c.pts = null; c.waiting = true; c.retraced = false;
+  }
+  if (i === ci && p.segs.some((o, k) => k !== i && !o.pts)) { s.waiting = true; return; }
+  s.waiting = false;
+  segment(p.wps[i], p.wps[i + 1], s.mode, segOpts(i)).then((r) => {
     if (plan !== p || s.token !== token) return;
     s.pts = r.pts;
     s.actual = r.mode;
+    s.retraced = r.retraced;
     if (r.mode !== s.mode && !warnedFallback) {
       warnedFallback = true;
       D.toast(navigator.onLine ? 'Nessun sentiero trovato tra questi punti: tratto in linea retta' : 'Senza rete: tratto in linea retta', 4000);
     }
+    if (r.retraced) D.toast('Nessun ritorno diverso ragionevole: l\'anello torna per la stessa strada', 4000);
+    const c = p.segs[closingIdx()];
+    if (c?.waiting && p.segs.every((o) => o === c || o.pts)) computeSeg(closingIdx());
     renderPlan();
   });
 }
 
-const newSeg = (mode: SegMode): Seg => ({ mode, actual: mode, pts: null, token: {} });
+const newSeg = (mode: SegMode): Seg => ({ mode, actual: mode, pts: null, token: {}, alt: 0 });
 
-function addWaypoint(p: Waypoint) {
+function addWaypoint(p: Waypoint): void {
   const pl = plan!;
+  // nell'anello le nuove tappe vanno prima del ritorno alla partenza
+  if (pl.loop) return insertWaypoint(pl.wps.length - 1, p);
   snapshot();
   pl.wps.push(p);
   if (pl.wps.length > 1) {
@@ -191,9 +253,9 @@ function addWaypoint(p: Waypoint) {
 }
 
 /** Inserisce una tappa in posizione i (tra la i-1 e la i attuali). */
-function insertWaypoint(i: number, p: Waypoint) {
+function insertWaypoint(i: number, p: Waypoint): void {
   const pl = plan!;
-  if (i <= 0 || i >= pl.wps.length) return addWaypoint(p);
+  if (i <= 0 || i >= pl.wps.length) { pl.loop = false; paintMode(); return addWaypoint(p); }
   snapshot();
   const mode = pl.segs[i - 1].mode;
   pl.wps.splice(i, 0, p);
@@ -206,6 +268,15 @@ function insertWaypoint(i: number, p: Waypoint) {
 function moveWaypoint(i: number, p: Waypoint) {
   const pl = plan!;
   snapshot();
+  const last = pl.wps.length - 1;
+  if (pl.loop && (i === 0 || i === last)) {
+    // partenza e arrivo dell'anello si spostano insieme
+    pl.wps[0] = p;
+    pl.wps[last] = { ...p };
+    computeSeg(0);
+    computeSeg(last - 1);
+    return renderPlan();
+  }
   pl.wps[i] = p;
   if (i > 0) computeSeg(i - 1);
   if (i < pl.segs.length) computeSeg(i);
@@ -215,6 +286,22 @@ function moveWaypoint(i: number, p: Waypoint) {
 function removeWaypoint(i: number) {
   const pl = plan!;
   snapshot();
+  if (pl.loop) {
+    const last = pl.wps.length - 1;
+    if (i === last || pl.wps.length <= 3) {
+      // via l'anello (e poi, se serve, la tappa)
+      pl.loop = false;
+      pl.wps.pop(); pl.segs.pop();
+      paintMode();
+      if (i === last) return renderPlan();
+    } else if (i === 0) {
+      // la nuova partenza è la tappa successiva, e l'anello torna lì
+      pl.wps.shift(); pl.segs.shift();
+      pl.wps[pl.wps.length - 1] = { ...pl.wps[0] };
+      computeSeg(pl.segs.length - 1);
+      return renderPlan();
+    }
+  }
   if (pl.wps.length <= 1) { pl.wps = []; pl.segs = []; return renderPlan(); }
   if (i === 0) { pl.wps.shift(); pl.segs.shift(); }
   else if (i === pl.wps.length - 1) { pl.wps.pop(); pl.segs.pop(); }
@@ -227,11 +314,105 @@ function removeWaypoint(i: number) {
   renderPlan();
 }
 
+/** Anello: chiude il percorso tornando alla partenza per un'altra strada, o lo riapre. */
+function toggleLoop() {
+  const pl = plan;
+  if (!pl) return;
+  if (pl.loop) {
+    snapshot();
+    pl.loop = false;
+    pl.wps.pop(); pl.segs.pop();
+    D.toast('Anello tolto');
+  } else {
+    if (pl.wps.length < 2) return D.toast('Metti almeno due tappe');
+    snapshot();
+    pl.loop = true;
+    pl.wps.push({ ...pl.wps[0] });
+    pl.segs.push(newSeg(pl.mode));
+    computeSeg(pl.segs.length - 1);
+    fitAfterLoop = true;
+    D.toast('Anello: il ritorno evita la strada dell\'andata · 🔀 per altre varianti', 3500);
+  }
+  paintMode();
+  renderPlan();
+}
+
+/** Prova le varianti BRouter del ritorno dell'anello (o dell'ultimo tratto) finché ne trova una diversa. */
+let altBusy = false;
+async function nextVariant() {
+  const pl = plan;
+  if (!pl || altBusy) return;
+  const i = pl.loop ? closingIdx() : pl.segs.length - 1;
+  const s = pl.segs[i];
+  if (!s?.pts || s.mode !== 'trail') return D.toast('Le varianti servono per i tratti sui sentieri');
+  if (pl.segs.some((o) => !o.pts)) return;
+  altBusy = true;
+  const cur = s.pts, token = s.token;
+  D.toast('Cerco una variante…', 1500);
+  try {
+    for (let k = 1; k < 4; k++) {
+      const alt = (s.alt + k) % 4;
+      const r = await segment(pl.wps[i], pl.wps[i + 1], 'trail', segOpts(i, alt));
+      if (plan !== pl || s.token !== token) return;
+      if (r.mode !== 'trail') break;
+      // scarta le varianti quasi uguali a quella attuale
+      if (overlapShare(r.pts, cur) > 0.9 && overlapShare(cur, r.pts) > 0.9) continue;
+      snapshot();
+      s.alt = alt; s.pts = r.pts; s.retraced = r.retraced;
+      renderPlan();
+      return D.toast(`Variante ${alt + 1} di 4`);
+    }
+    D.toast('Nessuna altra variante diversa');
+  } finally {
+    altBusy = false;
+  }
+}
+
+/** Cambio di profilo (escursione, MTB, bici): ricalcola i tratti sui sentieri. */
+function setProfile(prof: Profile) {
+  const pl = plan!;
+  localStorage.setItem('planProfile', prof);
+  if (pl.profile === prof) return;
+  const label = prof === 'mtb' ? 'MTB' : prof === 'trekking' ? 'bici' : 'escursione';
+  if (pl.segs.some((s) => s.mode === 'trail')) {
+    snapshot();
+    pl.profile = prof;
+    pl.segs.forEach((s, i) => { if (s.mode === 'trail') { s.alt = 0; computeSeg(i); } });
+    D.toast(`Ricalcolo il percorso per ${label}`);
+  } else pl.profile = prof;
+  renderPlan();
+}
+
 function planPoints(): TrackPoint[] {
   const pl = plan!;
   return joinSegments(pl.segs.map((s, i) => s.pts ?? [
     { ...pl.wps[i], ele: null, time: null }, { ...pl.wps[i + 1], ele: null, time: null },
-  ]));
+  ]), pl.wps.slice(1).map((w) => !!w.name));
+}
+
+/** Percentuale del ritorno dell'anello su strade diverse dall'andata (null se non c'è anello pronto). */
+function loopFresh(): number | null {
+  const pl = plan!;
+  const ci = closingIdx();
+  if (ci <= 0 || pl.segs.some((x) => !x.pts)) return null;
+  const out = joinSegments(pl.segs.slice(0, ci).map((x) => x.pts!));
+  return Math.round((1 - overlapShare(pl.segs[ci].pts!, out)) * 100);
+}
+
+/** Riga sotto i numeri: quote, quanto il ritorno dell'anello è nuovo e il pulsante delle varianti. */
+function extraHtml(s: Route['stats'], pts: TrackPoint[], fresh: number | null) {
+  const pl = plan!;
+  const ci = closingIdx();
+  const parts: string[] = [];
+  const B = (x: string) => `<strong style="color:var(--text, #fff)">${x}</strong>`;
+  if (s.maxEle != null) parts.push(`⛰ max ${B(`${Math.round(s.maxEle).toLocaleString('it-IT')} m`)}`);
+  if (s.minEle != null) parts.push(`min ${Math.round(s.minEle).toLocaleString('it-IT')} m`);
+  if (fresh != null) parts.push(`ritorno su strada nuova ${B(`${fresh}%`)}`);
+  const target = pl.loop ? pl.segs[ci] : pl.segs[pl.segs.length - 1];
+  const btn = target?.mode === 'trail' && pts.length > 1
+    ? `<button id="btnPeAlt" class="btn small" style="padding:4px 10px;margin-left:auto">🔀 Variante</button>` : '';
+  return `<div class="pe-extra" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:none;padding:2px 2px 0;text-align:left;font-size:13px;color:var(--muted)">
+    ${parts.map((x) => `<span>${x}</span>`).join('')}${btn}</div>`;
 }
 
 function renderPlan() {
@@ -240,26 +421,34 @@ function renderPlan() {
   const pending = pl.segs.filter((s) => !s.pts).length;
   const pts = planPoints();
   $('peHint').textContent =
-    pending ? 'Calcolo il percorso…' :
+    pending ? (pl.loop && pending === 1 && pl.segs[closingIdx()].pts == null ? 'Cerco un ritorno per un\'altra strada…' : 'Calcolo il percorso…') :
     pl.wps.length === 0 ? 'Tocca la mappa per mettere la partenza.' :
     pl.wps.length === 1 ? 'Ora tocca dove vuoi arrivare, o cerca la meta.' :
+    pl.wps.length === 2 ? 'Per un giro ad anello basta la meta: premi ⟲ Anello, il ritorno evita l\'andata.' :
     'Tocca la mappa: aggiungi · trascina una tappa: spostala · trascina la linea: inserisci una tappa · tocca una tappa: toglila.';
   const ready = pl.wps.length > 1 && !pending;
-  $('peStats').innerHTML = ready ? statsHtml(routeStats(pts)) : statsHtml({ distance: 0, gain: 0, loss: 0, minEle: null, maxEle: null, time: 0 }).replace(/<b>[^<]*<\/b>/g, '<b>–</b>');
+  const st = ready ? routeStats(pts, pl.profile) : null;
+  const fresh = loopFresh();
+  $('peStats').innerHTML = st
+    ? statsHtml(st, isBike(pl.profile)) + extraHtml(st, pts, fresh)
+    : statsHtml({ distance: 0, gain: 0, loss: 0, minEle: null, maxEle: null, time: 0 }, isBike(pl.profile)).replace(/<b>[^<]*<\/b>/g, '<b>–</b>');
   drawTrackProfile($<HTMLCanvasElement>('peProfile'), ready ? pts : []);
+  if (ready && fitAfterLoop) { fitAfterLoop = false; fitPoints(pts); }
   $('btnPeSave').toggleAttribute('disabled', !ready);
   shownWps = pl.wps.map((w, i) => {
     const prev = pl.segs[i - 1]?.pts, next = pl.segs[i]?.pts;
     return prev ? prev[prev.length - 1] : next ? next[0] : w;
   });
+  // nell'anello l'arrivo coincide con la partenza: un solo marcatore
+  if (pl.loop) shownWps.pop();
   D.mapReady.then(() => setRoute(D.map, pts.length > 1 ? pts : null, shownWps));
-  renderStops();
+  renderStops(fresh);
 }
 
 const STOP_COLOR = (i: number, n: number) => i === 0 ? '#ffffff' : i === n - 1 ? '#ef4444' : '#fde68a';
 
 /** Elenco delle tappe sotto la mappa, con distanza dalla partenza e ✕ per toglierle. */
-function renderStops() {
+function renderStops(fresh: number | null = null) {
   const pl = plan!;
   const ol = $('peStops');
   const n = pl.wps.length;
@@ -270,24 +459,28 @@ function renderStops() {
       const sp = pl.segs[i - 1]?.pts;
       acc += sp ? routeStats(sp).distance : dist(pl.wps[i - 1], w);
     }
-    const label = i === 0 ? 'Partenza' : i === n - 1 ? 'Arrivo' : `Tappa ${i}`;
+    const closing = pl.loop && i === n - 1;
+    const label = i === 0 ? 'Partenza' : closing ? '⟲ Ritorno alla partenza' : i === n - 1 ? 'Arrivo' : `Tappa ${i}`;
     const km = i === 0 ? '' : ` · ${fmtDist(acc)}`;
     const pending = i > 0 && !pl.segs[i - 1]?.pts ? ' · calcolo…' : '';
+    const where = closing ? (fresh == null ? '' : fresh < 30 ? 'stessa strada dell\'andata' : fresh < 70 ? 'in parte per un\'altra strada' : 'per un\'altra strada')
+      : w.name ? D.escapeHtml(w.name) : `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`;
     return `<li data-i="${i}"><span class="stop-dot" style="background:${STOP_COLOR(i, n)}"></span>
-      <div><b>${label}</b><small>${w.name ? D.escapeHtml(w.name) : `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`}${km}${pending}</small></div>
+      <div><b>${label}</b><small>${where}${km}${pending}</small></div>
       <button class="stop-x" data-del="${i}" aria-label="Togli ${label}">✕</button></li>`;
   }).join('');
 }
 
 async function savePlan() {
-  const pl = plan!;
-  if (pl.wps.length < 2 || pl.segs.some((s) => !s.pts)) return;
+  const pl = plan;
+  if (!pl || pl.wps.length < 2 || pl.segs.some((s) => !s.pts)) return;
   const name = pl.name ?? (await D.askName('Nome del percorso', `Percorso ${fmtDate(Date.now())}`));
   if (!name) return;
   const points = planPoints();
   const r: Route = {
     id: pl.id ?? crypto.randomUUID(), name, created: pl.created ?? Date.now(),
-    waypoints: pl.wps, modes: pl.segs.map((s) => s.actual), points, stats: routeStats(points), source: 'plan',
+    waypoints: pl.wps, modes: pl.segs.map((s) => s.actual), points, stats: routeStats(points, pl.profile), source: 'plan',
+    profile: pl.profile, loop: pl.loop || undefined,
   };
   await putRoute(r);
   plan = null;
@@ -632,22 +825,23 @@ export function initNav(deps: Deps) {
     if (!plan) return;
     plan.mode = b.dataset.m as SegMode;
     localStorage.setItem('planMode', plan.mode);
+    if (plan.mode === 'trail') setProfile((b.dataset.p as Profile) ?? 'hiking-mountain');
     paintMode();
   }));
   $('btnPeUndo').addEventListener('click', undo);
-  $('btnPeLoop').addEventListener('click', () => {
-    if (!plan || plan.wps.length < 2) return D.toast('Metti almeno due tappe');
-    addWaypoint({ ...plan.wps[0] });
-  });
+  $('btnPeLoop').addEventListener('click', toggleLoop);
+  $('peStats').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#btnPeAlt')) nextVariant(); });
   $('btnPeReverse').addEventListener('click', () => {
     if (!plan) return;
     snapshot();
     plan.wps = plan.wps.slice().reverse();
     plan.segs = plan.segs.map((s) => ({ ...s, pts: s.pts ? s.pts.slice().reverse() : null })).reverse();
     plan.segs.forEach((s, i) => { if (!s.pts) computeSeg(i); });
+    // anello al contrario: il nuovo ritorno deve evitare la nuova andata
+    if (plan.loop) computeSeg(closingIdx());
     renderPlan();
   });
-  $('btnPeClear').addEventListener('click', () => { if (plan && plan.wps.length) { snapshot(); plan.wps = []; plan.segs = []; renderPlan(); D.toast('Tappe tolte · ↶ Annulla per rimetterle'); } });
+  $('btnPeClear').addEventListener('click', () => { if (plan && plan.wps.length) { snapshot(); plan.wps = []; plan.segs = []; plan.loop = false; paintMode(); renderPlan(); D.toast('Tappe tolte · ↶ Annulla per rimetterle'); } });
   const leavePlan = () => { const id = plan?.id; plan = null; if (id) openRoute(id); else deps.showTab('plan'); };
   $('btnPlanBack').addEventListener('click', leavePlan);
   $('btnPeCancel').addEventListener('click', leavePlan);

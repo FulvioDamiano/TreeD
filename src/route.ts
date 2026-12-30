@@ -1,6 +1,8 @@
 // Pianificazione percorsi e navigazione.
-// Il calcolo sui sentieri usa BRouter (brouter.de, gratuito, senza chiave, profilo
-// "hiking-mountain" che preferisce i sentieri e tiene conto della difficoltà).
+// Il calcolo sui sentieri usa BRouter (brouter.de, gratuito, senza chiave). Profili:
+// "hiking-mountain" (escursione: preferisce i sentieri e tiene conto della difficoltà),
+// "mtb" e "trekking" (bici). Negli anelli il ritorno evita la strada dell'andata con una
+// penalità "morbida" (polilinee nogo con peso), così non ripercorre lo stesso sentiero.
 // Senza rete i tratti vengono tracciati in linea retta con le quote dal modello del terreno.
 import { computeStats, cumulative, dist, resample, cumulativeGain, destination, bearing, type TrackPoint } from './geo';
 import { sampleElevations } from './dem';
@@ -9,6 +11,10 @@ export interface LatLon { lat: number; lon: number }
 /** Tappa: può avere il nome del luogo scelto con la ricerca. */
 export interface Waypoint extends LatLon { name?: string }
 export type SegMode = 'trail' | 'line';
+/** Profilo di calcolo BRouter. */
+export type Profile = 'hiking-mountain' | 'mtb' | 'trekking';
+export const PROFILES: Profile[] = ['hiking-mountain', 'mtb', 'trekking'];
+export const isBike = (p?: Profile) => p === 'mtb' || p === 'trekking';
 
 export interface RouteStats {
   distance: number;
@@ -32,6 +38,10 @@ export interface Route {
   points: TrackPoint[];
   stats: RouteStats;
   source: 'plan' | 'gpx' | 'track';
+  /** Profilo usato per i tratti sui sentieri (assente = escursione). */
+  profile?: Profile;
+  /** Percorso ad anello: l'ultima tappa coincide con la partenza. */
+  loop?: boolean;
 }
 
 /**
@@ -44,18 +54,108 @@ export function hikeTime(distance: number, gain: number, loss: number): number {
   return (Math.max(h, v) + Math.min(h, v) / 2) * 3600_000;
 }
 
-export function routeStats(points: TrackPoint[]): RouteStats {
+/**
+ * Tempo in bici, stesso schema: in piano 15 km/h (bici) o 12 km/h (MTB su sterrati e sentieri),
+ * in salita 600 / 500 m/h; la discesa non aggiunge tempo.
+ */
+export function bikeTime(distance: number, gain: number, mtb: boolean): number {
+  const h = distance / (mtb ? 12000 : 15000);
+  const v = gain / (mtb ? 500 : 600);
+  return (Math.max(h, v) + Math.min(h, v) / 2) * 3600_000;
+}
+
+export function routeStats(points: TrackPoint[], profile?: Profile): RouteStats {
   const s = computeStats(points);
-  return { distance: s.distance, gain: s.gain, loss: s.loss, minEle: s.minEle, maxEle: s.maxEle, time: hikeTime(s.distance, s.gain, s.loss) };
+  const time = isBike(profile) ? bikeTime(s.distance, s.gain, profile === 'mtb') : hikeTime(s.distance, s.gain, s.loss);
+  return { distance: s.distance, gain: s.gain, loss: s.loss, minEle: s.minEle, maxEle: s.maxEle, time };
+}
+
+/**
+ * Quota del percorso (in lunghezza, 0–1) che passa entro `tol` metri da `ref`:
+ * per misurare quanto il ritorno di un anello ripercorre l'andata.
+ */
+export function overlapShare(leg: LatLon[], ref: LatLon[], tol = 25): number {
+  if (leg.length < 2 || !ref.length) return 0;
+  // griglia con celle di `tol` metri: si controllano solo le 9 celle vicine
+  const ky = 110540, kx = 111320 * Math.cos((leg[0].lat * Math.PI) / 180);
+  const cell = (p: LatLon) => [Math.floor((p.lon * kx) / tol), Math.floor((p.lat * ky) / tol)];
+  const grid = new Map<string, LatLon[]>();
+  for (const p of ref) {
+    const [x, y] = cell(p);
+    const k = `${x},${y}`;
+    (grid.get(k) ?? grid.set(k, []).get(k)!).push(p);
+  }
+  // densifica il riferimento: i punti BRouter possono distare più di `tol`
+  for (let i = 1; i < ref.length; i++) {
+    const a = ref[i - 1], b = ref[i];
+    const n = Math.floor(dist(a, b) / (tol / 2));
+    for (let j = 1; j < n; j++) {
+      const p = { lat: a.lat + ((b.lat - a.lat) * j) / n, lon: a.lon + ((b.lon - a.lon) * j) / n };
+      const [x, y] = cell(p);
+      const k = `${x},${y}`;
+      (grid.get(k) ?? grid.set(k, []).get(k)!).push(p);
+    }
+  }
+  const near = (p: LatLon) => {
+    const [x, y] = cell(p);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const q of grid.get(`${x + dx},${y + dy}`) ?? []) if (dist(p, q) < tol) return true;
+    }
+    return false;
+  };
+  let tot = 0, ov = 0;
+  for (let i = 1; i < leg.length; i++) {
+    const l = dist(leg[i - 1], leg[i]);
+    tot += l;
+    if (near({ lat: (leg[i - 1].lat + leg[i].lat) / 2, lon: (leg[i - 1].lon + leg[i].lon) / 2 })) ov += l;
+  }
+  return tot ? ov / tot : 0;
 }
 
 // ---------------- calcolo dei tratti ----------------
-const cache = new Map<string, TrackPoint[]>();
-const key = (a: LatLon, b: LatLon, m: SegMode) => `${a.lat.toFixed(6)},${a.lon.toFixed(6)}|${b.lat.toFixed(6)},${b.lon.toFixed(6)}|${m}`;
+export interface SegOpts {
+  profile?: Profile;
+  /** Variante BRouter (0–3). */
+  alt?: number;
+  /** Tracciato da evitare (es. l'andata di un anello): penalità, non divieto. */
+  avoid?: LatLon[];
+  /** Oltre questa lunghezza (m) il tratto che evita `avoid` è un giro assurdo: si ripiega sul più breve. */
+  maxLen?: number;
+}
 
-async function trailSegment(a: LatLon, b: LatLon): Promise<TrackPoint[]> {
+const cache = new Map<string, { pts: TrackPoint[]; retraced?: boolean }>();
+const key = (a: LatLon, b: LatLon, m: SegMode, extra = '') => `${a.lat.toFixed(6)},${a.lon.toFixed(6)}|${b.lat.toFixed(6)},${b.lon.toFixed(6)}|${m}|${extra}`;
+
+/** Peso della penalità sul tracciato da evitare: abbastanza per preferire un altro sentiero, non per giri enormi. */
+const AVOID_WEIGHT = 300;
+/** Vicino a partenza e arrivo del tratto il tracciato da evitare non conta (spesso c'è un solo accesso). */
+const AVOID_FREE_RADIUS = 150;
+
+/**
+ * Polilinee "nogo" BRouter (parametro `polylines`) che coprono il tracciato da evitare:
+ * un punto ogni ~40 m (al massimo ~160), tolte le parti vicine agli estremi del tratto.
+ */
+export function avoidPolylines(avoid: LatLon[], a: LatLon, b: LatLon): string {
+  let len = 0;
+  for (let i = 1; i < avoid.length; i++) len += dist(avoid[i - 1], avoid[i]);
+  const step = Math.max(40, len / 160);
+  const runs: LatLon[][] = [];
+  let run: LatLon[] = [];
+  let acc = step;
+  for (let i = 0; i < avoid.length; i++) {
+    const p = avoid[i];
+    if (i > 0) acc += dist(avoid[i - 1], p);
+    const free = dist(p, a) < AVOID_FREE_RADIUS || dist(p, b) < AVOID_FREE_RADIUS;
+    if (free) { if (run.length > 1) runs.push(run); run = []; acc = step; continue; }
+    if (acc >= step || i === avoid.length - 1) { run.push(p); acc = 0; }
+  }
+  if (run.length > 1) runs.push(run);
+  return runs.map((r) => r.map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(',') + `,${AVOID_WEIGHT}`).join('|');
+}
+
+async function trailSegment(a: LatLon, b: LatLon, profile: Profile, alt: number, polylines = ''): Promise<TrackPoint[]> {
   const url = `https://brouter.de/brouter?lonlats=${a.lon.toFixed(6)},${a.lat.toFixed(6)}|${b.lon.toFixed(6)},${b.lat.toFixed(6)}` +
-    `&profile=hiking-mountain&alternativeidx=0&format=geojson`;
+    `&profile=${profile}&alternativeidx=${alt}${polylines ? `&polylines=${polylines}` : ''}&format=geojson`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
@@ -70,6 +170,8 @@ async function trailSegment(a: LatLon, b: LatLon): Promise<TrackPoint[]> {
     clearTimeout(timer);
   }
 }
+
+const pathLen = (pts: LatLon[]) => { let l = 0; for (let i = 1; i < pts.length; i++) l += dist(pts[i - 1], pts[i]); return l; };
 
 async function lineSegment(a: LatLon, b: LatLon): Promise<TrackPoint[]> {
   const d = dist(a, b);
@@ -90,35 +192,70 @@ async function lineSegment(a: LatLon, b: LatLon): Promise<TrackPoint[]> {
 /**
  * Calcola un tratto. Se il calcolo sui sentieri fallisce (es. offline o punto lontano
  * dai sentieri) ripiega sulla linea retta e lo segnala con `fallback`.
+ * Con `avoid` cerca un tracciato diverso; `retraced` dice che non ce n'è uno ragionevole.
  */
-export async function segment(a: LatLon, b: LatLon, mode: SegMode): Promise<{ pts: TrackPoint[]; mode: SegMode; error?: string }> {
-  const k = key(a, b, mode);
+export async function segment(a: LatLon, b: LatLon, mode: SegMode, opts: SegOpts = {}): Promise<{ pts: TrackPoint[]; mode: SegMode; error?: string; retraced?: boolean }> {
+  const profile = opts.profile ?? 'hiking-mountain';
+  const alt = opts.alt ?? 0;
+  const poly = mode === 'trail' && opts.avoid?.length ? avoidPolylines(opts.avoid, a, b) : '';
+  const k = key(a, b, mode, mode === 'trail' ? `${profile}|${alt}|${poly}|${opts.maxLen ?? ''}` : '');
   const hit = cache.get(k);
-  if (hit) return { pts: hit, mode };
+  if (hit) return { ...hit, mode };
   if (mode === 'trail') {
     try {
-      const pts = await trailSegment(a, b);
-      cache.set(k, pts);
-      return { pts, mode };
+      let pts: TrackPoint[] | null = null;
+      let retraced = false;
+      if (poly) {
+        try {
+          pts = await trailSegment(a, b, profile, alt, poly);
+          if (opts.maxLen && pathLen(pts) > opts.maxLen) pts = null;
+        } catch (e: any) {
+          if (e?.name === 'AbortError') throw e;
+          pts = null; // nessun tracciato alternativo: si torna sul più breve
+        }
+        retraced = !pts;
+      }
+      pts ??= await trailSegment(a, b, profile, alt);
+      cache.set(k, { pts, retraced });
+      return { pts, mode, retraced };
     } catch (e: any) {
       const pts = await lineSegment(a, b);
       return { pts, mode: 'line', error: e?.name === 'AbortError' ? 'tempo scaduto' : (e?.message ?? String(e)) };
     }
   }
   const pts = await lineSegment(a, b);
-  cache.set(k, pts);
+  cache.set(k, { pts });
   return { pts, mode };
 }
 
-/** Unisce i tratti togliendo i punti doppi alle giunzioni. */
-export function joinSegments(segs: TrackPoint[][]): TrackPoint[] {
+/** Spuntoni più corti di così alle giunzioni sono tocchi imprecisi, non deviazioni volute. */
+const SPUR_MAX = 60;
+
+/**
+ * Unisce i tratti togliendo i punti doppi alle giunzioni. Se un tratto torna indietro sulla
+ * stessa strada del precedente per pochi metri (tappa messa appena fuori dal sentiero o
+ * oltre un bivio) lo spuntone viene tolto; `keep[j]` lo impedisce alla giunzione j
+ * (es. tappe con un nome, come una cima, che vanno raggiunte davvero).
+ */
+export function joinSegments(segs: TrackPoint[][], keep: boolean[] = []): TrackPoint[] {
   const out: TrackPoint[] = [];
-  for (const s of segs) {
+  segs.forEach((seg, j) => {
+    let s = seg;
+    if (j > 0 && out.length > 1 && s.length > 1 && !keep[j - 1]) {
+      // quanti punti, a ritroso dalla giunzione, l'inizio del tratto ripercorre
+      let k = 0, len = 0;
+      while (k + 1 < s.length && out.length - 2 - k >= 0 && dist(out[out.length - 2 - k], s[k + 1]) < 3) {
+        len += dist(s[k], s[k + 1]);
+        if (len > SPUR_MAX) { k = 0; break; }
+        k++;
+      }
+      if (k > 0) { out.length -= k; s = s.slice(k); }
+    }
     for (let i = 0; i < s.length; i++) {
       if (i === 0 && out.length && dist(out[out.length - 1], s[0]) < 1) continue;
       out.push(s[i]);
     }
-  }
+  });
   return out;
 }
 
