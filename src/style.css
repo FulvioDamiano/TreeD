@@ -354,3 +354,27 @@ body.playing .friend { display: none; }
 .act-seg button { font-size: 14px; }
 .filters .act-sel { flex: 0 0 auto; width: auto; max-width: 34%; }
 #dExtra { margin: -2px 0 8px; font-size: 13px; }
+
+/* "Segui la mia gita" e classifica dello sci (gruppo) */
+.live-btn { margin-top: 10px; justify-content: center; font-size: 14px; color: #fbbf24; }
+.live-btn.on { background: #3b2a0b; color: #fde68a; }
+.lv-card { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid #3b4b58; border-radius: 12px; padding: 10px 12px; margin: 8px 0 10px; }
+.lv-card > div { flex: 1; min-width: 0; }
+.lv-card b { display: block; }
+.lv-card small { color: var(--muted); font-size: 12.5px; }
+.lv-card.on { border-color: #d97706; background: #2a2210; }
+.lv-form { display: grid; gap: 8px; margin-bottom: 14px; }
+.lv-form label { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--panel-2); padding: 8px 12px; border-radius: 10px; }
+.lv-form select, .lv-form input { background: var(--panel); color: var(--text); border: 1px solid #27404f; border-radius: 8px; padding: 6px 8px; font-size: 15px; max-width: 60%; }
+.lv-form small { color: var(--muted); font-size: 12px; margin: -4px 2px 2px; }
+.gr-ski { background: var(--panel-2); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.gr-ski h4 { margin: 0 0 6px; font-size: 15px; }
+.gr-ski ol { list-style: none; margin: 0; padding: 0; }
+.gr-ski-head, .gr-ski li { display: grid; grid-template-columns: 1fr 72px 64px 48px; gap: 6px; align-items: center; text-align: right; font-variant-numeric: tabular-nums; }
+.gr-ski-head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .3px; }
+.gr-ski li { padding: 6px 0; border-top: 1px solid #23394a; font-size: 14px; }
+.gr-ski .who { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
+.gr-ski .who em { font-style: normal; color: var(--muted); width: 14px; }
+.gr-ski .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-ski .top { color: #fbbf24; font-weight: 700; }
+.fr-av.sm { width: 28px; height: 28px; font-size: 11px; }
