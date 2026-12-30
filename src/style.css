@@ -354,3 +354,10 @@ body.playing .friend { display: none; }
 .act-seg button { font-size: 14px; }
 .filters .act-sel { flex: 0 0 auto; width: auto; max-width: 34%; }
 #dExtra { margin: -2px 0 8px; font-size: 13px; }
+/* importazione tracce / guida Garmin (importUI.ts) */
+.import-help { text-align: center; color: var(--muted); font-size: 14px; padding: 10px 0 4px; }
+.help-steps { margin: 0 0 12px; padding-left: 22px; line-height: 1.45; }
+.help-steps li { margin-bottom: 8px; }
+.dialog-box .help-note { font-size: 13px; }
+.import-list { max-height: 45vh; overflow-y: auto; }
+.import-list small { font-size: 12px; margin: 0; }
