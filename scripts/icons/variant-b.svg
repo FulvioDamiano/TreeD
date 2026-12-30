@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TreeD icona, variante B: isoipse + segnaposto sulla vetta
+     Master 108x108 (griglia icona adattiva Android). Zona sicura: cerchio r=33 attorno a (54,54).
+     Elementi ammessi (convertiti in VectorDrawable da scripts/make-icons.mjs):
+     <linearGradient id="bg"> a 2 stop, <rect id="background">, <g id="foreground"> con soli <path>
+     (attributi d, fill, fill-opacity, fill-rule, stroke, stroke-width, stroke-opacity, stroke-linecap, stroke-linejoin). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#0EA5E9"/>
+      <stop offset="1" stop-color="#15803D"/>
+    </linearGradient>
+  </defs>
+  <rect id="background" x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+  <g id="foreground">
+    <path d="M75.64,61.04C75.7,65.02 73.19,69.93 70.61,73.11C68.04,76.29 63.99,78.96 60.2,80.11C56.4,81.26 51.45,81.32 47.83,80.02C44.22,78.71 40.88,75.46 38.51,72.3C36.13,69.13 34,65.09 33.59,61.04C33.18,56.99 33.69,51.21 36.04,47.99C38.4,44.78 43.81,42.48 47.74,41.78C51.67,41.07 55.87,42.51 59.61,43.76C63.36,45.01 67.55,46.38 70.22,49.26C72.89,52.14 75.57,57.06 75.64,61.04Z" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-opacity="0.45" stroke-linejoin="round"/>
+    <path d="M68.99,60.16C69.03,62.75 67.39,65.96 65.72,68.03C64.04,70.11 61.4,71.85 58.92,72.6C56.44,73.35 53.22,73.39 50.86,72.54C48.5,71.69 46.32,69.56 44.78,67.5C43.23,65.44 41.84,62.8 41.57,60.16C41.3,57.52 41.63,53.75 43.17,51.65C44.71,49.56 48.24,48.06 50.8,47.6C53.36,47.14 56.1,48.08 58.54,48.89C60.98,49.7 63.72,50.6 65.46,52.48C67.2,54.35 68.95,57.57 68.99,60.16Z" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-opacity="0.7" stroke-linejoin="round"/>
+    <path d="M62.35,59.28C62.37,60.49 61.6,61.99 60.82,62.95C60.03,63.92 58.8,64.73 57.65,65.08C56.49,65.43 54.98,65.45 53.88,65.06C52.78,64.66 51.77,63.67 51.04,62.71C50.32,61.74 49.67,60.51 49.55,59.28C49.42,58.05 49.58,56.29 50.3,55.31C51.01,54.33 52.66,53.63 53.85,53.42C55.05,53.2 56.33,53.64 57.47,54.02C58.61,54.4 59.88,54.82 60.7,55.69C61.51,56.57 62.33,58.07 62.35,59.28Z" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-opacity="0.9" stroke-linejoin="round"/>
+    <!-- segnaposto (foro trasparente al centro) -->
+    <path d="M55.76,59.28C53.56,53.28 46.52,46.16 46.52,38.16A9.24,9.24 0 1,1 65,38.16C65,46.16 57.96,53.28 55.76,59.28ZM52.06,38.16a3.7,3.7 0 1,0 7.39,0a3.7,3.7 0 1,0 -7.39,0z" fill="#FFFFFF" fill-rule="evenodd"/>
+  </g>
+</svg>
