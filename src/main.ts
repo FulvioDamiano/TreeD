@@ -28,6 +28,7 @@ import type { User } from 'firebase/auth';
 import { avatarFromFile, getProfile, initials, loadProfile, onProfile, saveProfile } from './profile';
 import { feed as groupFeed, groupOpened, initGroups } from './groupUI';
 import { hideTrackPhotos, initPhotos, photosForFlyover, showTrackPhotos } from './photos';
+import { initTripPhotos, offerTripPhotos, updateTripPhotosButton } from './tripPhotos';
 import { deletePhotosOf } from './db';
 import { feed as navFeed, initNav, navOnTab, navRecordingChanged, resumeNav, routeFromPoints } from './navUI';
 
@@ -345,6 +346,7 @@ async function storeTrack(name: string, points: TrackPoint[], source: 'rec' | 'g
     };
     await saveTrack(meta, points);
     await onTrackSaved(meta);
+    void offerTripPhotos(meta.id, points); // foto della galleria scattate durante l'uscita
     return meta.id;
   } finally {
     busy(null);
@@ -396,6 +398,7 @@ async function openTrack(id: string) {
   await mapReady;
   setTrack(map, points, actOf(meta) === 'ski' ? liftRanges(points).map(([a, b]) => points.slice(a, b + 1)) : null);
   showTrackPhotos(meta.id, points);
+  updateTripPhotosButton(points);
   const b = new maplibregl.LngLatBounds();
   points.forEach((p) => b.extend([p.lon, p.lat]));
   map.fitBounds(b, { padding: { top: 90, bottom: sheet.offsetHeight + 30, left: 40, right: 40 }, pitch: 50, duration: 1500 });
@@ -1065,6 +1068,7 @@ checkOnline(true);
 
 // ---------------- foto ----------------
 initPhotos({ map, dialog, toast, busy, share: saveAndShare });
+initTripPhotos({ dialog, toast, busy });
 
 // ---------------- navigatore ----------------
 initNav({
