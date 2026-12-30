@@ -23,6 +23,7 @@ const variant = opt('--variant', 'a').toLowerCase();
 const preview = opt('--preview', null);
 const write = !args.includes('--no-write');
 const compare = opt('--compare', null); // es. tree-1,tree-2: griglia con tutte le palette di ogni concetto
+const tile = Number(opt('--tile', 300)); // lato delle tessere nella griglia di confronto
 const VARIANTS = ['a', 'b', 'c'];
 const iconsDir = join(root, 'scripts', 'icons');
 const masterFile = (v) => [join(iconsDir, `${v}.svg`), join(iconsDir, `variant-${v}.svg`)].find((p) => existsSync(p));
@@ -180,11 +181,12 @@ function compareHtml(prefixes) {
   const rows = prefixes.map((pre) => {
     const names = files.filter((n) => n.startsWith(pre)).sort();
     const ms = names.map((n) => [n, loadMaster(n)]);
-    const tiles = ms.map(([n, mm]) => `<div><div style="font:600 20px system-ui;color:#0f172a;margin-bottom:8px">${n.replace(/^tree-/, '')}</div>${iconSvg(mm, { size: 300, shape: 'rounded', scale: 1.4, id: 't' + n })}</div>`).join('');
-    const [n0, m0] = ms[0];
+    const tiles = ms.map(([n, mm]) => `<div><div style="font:600 20px system-ui;color:#0f172a;margin-bottom:8px">${n.replace(/^tree-/, '')}</div>${iconSvg(mm, { size: tile, shape: 'rounded', scale: 1.4, id: 't' + n })}</div>`).join('');
+    const row = (txt, fn) => `<div style="display:flex;gap:14px;align-items:center">${ms.map(fn).join('')}<span>${txt}</span></div>`;
     const small = `<div style="display:flex;flex-direction:column;gap:18px;padding:24px;border-radius:24px;background:linear-gradient(160deg,#4c1d95,#be185d 60%,#f59e0b);font:13px system-ui;color:#fff">
-      <div style="display:flex;gap:14px;align-items:center">${ms.map(([n, mm]) => iconSvg(mm, { size: 48, shape: 'circle', scale: 1.5, id: 's' + n })).join('')}<span>48 px</span></div>
-      <div style="display:flex;gap:14px;align-items:center">${iconSvg(m0, { size: 72, shape: 'circle', scale: 1.5, id: 'c' + n0 })}${iconSvg(m0, { size: 72, shape: 'circle', scale: 1.5, id: 'm' + n0, mono: { bg: '#D3E8CE', fg: '#1F3A1C' } })}<span>home (${n0.replace(/^tree-/, '')})<br>e icona a tema</span></div></div>`;
+      ${row('48 px', ([n, mm]) => iconSvg(mm, { size: 48, shape: 'circle', scale: 1.5, id: 's' + n }))}
+      ${row('home Android', ([n, mm]) => iconSvg(mm, { size: 72, shape: 'circle', scale: 1.5, id: 'c' + n }))}
+      ${row('icona a tema', ([n, mm]) => iconSvg(mm, { size: 72, shape: 'circle', scale: 1.5, id: 'm' + n, mono: { bg: '#D3E8CE', fg: '#1F3A1C' } }))}</div>`;
     return `<div style="display:flex;gap:28px;align-items:flex-end">${tiles}${small}</div>`;
   });
   return `<div style="padding:32px;background:#f1f5f9;display:flex;flex-direction:column;gap:28px;width:max-content">${rows.join('')}</div>`;
