@@ -38,6 +38,8 @@ export function initMountain(D: Deps) {
     setPoiLayer(on);
   });
 
+  initDangerLayer(D);
+
   document.getElementById('btnWeatherHere')?.addEventListener('click', async () => {
     document.getElementById('layersMenu')?.classList.add('hidden');
     const c = map.getCenter();
@@ -65,4 +67,62 @@ async function openPoi(D: Deps, p: Poi) {
   }).catch(() => {});
   const r = await dlg;
   if (r.id === 'from' || r.id === 'to') await planFromPlace({ lat: p.lat, lon: p.lon, name }, r.id);
+}
+
+// ---------------- zone colorate del pericolo valanghe ----------------
+const AVA_COLORS = ['#9ca3af', '#7ed957', '#ffe600', '#ff9900', '#ff0000', '#7f1d1d'];
+
+function initDangerLayer(D: Deps) {
+  const { map } = D;
+  const el = document.getElementById('chkAva') as HTMLInputElement | null;
+  if (!el) return;
+  const chk: HTMLInputElement = el;
+  let loadedFor = '';
+  const show = (on: boolean) => {
+    for (const id of ['ava-fill', 'ava-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  };
+  async function load() {
+    const m = new Date().getMonth(); // gen = 0
+    if (m > 4 && m < 10) D.toast('I bollettini valanghe escono da novembre a maggio', 4000);
+    const { dangerGeoJSON } = await import('./avalanche');
+    // dopo le 17 conviene già il bollettino di domani? Si mostra quello di oggi, come le schede.
+    const { fc, date, count } = await dangerGeoJSON();
+    if (!count) { D.toast(`Bollettini del ${date.split('-').reverse().join('/')} non disponibili`, 4000); return; }
+    loadedFor = date;
+    await D.mapReady;
+    const src = map.getSource('ava') as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(fc);
+    else {
+      map.addSource('ava', { type: 'geojson', data: fc });
+      const before = map.getLayer('trimmed') ? 'trimmed' : undefined;
+      map.addLayer({
+        id: 'ava-fill', type: 'fill', source: 'ava',
+        paint: { 'fill-color': ['match', ['get', 'level'], 1, AVA_COLORS[1], 2, AVA_COLORS[2], 3, AVA_COLORS[3], 4, AVA_COLORS[4], 5, AVA_COLORS[5], AVA_COLORS[0]], 'fill-opacity': 0.38 },
+      }, before);
+      map.addLayer({
+        id: 'ava-line', type: 'line', source: 'ava',
+        paint: { 'line-color': '#ffffff', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 12, 1.5] },
+      }, before);
+      map.on('click', 'ava-fill', async (e) => {
+        if (isPlanning() || !chk.checked) return;
+        const { avalancheAt, avalancheHtml } = await import('./avalanche');
+        const a = await avalancheAt({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+        D.dialog(`<h3>🏔 Pericolo valanghe</h3>${avalancheHtml(a, false)}`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }]);
+      });
+    }
+    show(chk.checked);
+    D.toast('Pericolo valanghe di oggi: 1 debole · 2 moderato · 3 marcato · 4 forte. Tocca una zona per i dettagli', 5000);
+  }
+  const apply = async () => {
+    localStorage.setItem('avaLayer', chk.checked ? '1' : '0');
+    if (!chk.checked) { show(false); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    if (loadedFor !== today) {
+      try { await load(); } catch { D.toast(navigator.onLine ? 'Bollettini valanghe non raggiungibili' : 'Serve la connessione per i bollettini', 4000); }
+    } else show(true);
+    if (map.getZoom() > 11) map.easeTo({ zoom: 9.5, duration: 700 });
+  };
+  chk.checked = localStorage.getItem('avaLayer') === '1';
+  chk.addEventListener('change', apply);
+  if (chk.checked) D.mapReady.then(apply);
 }

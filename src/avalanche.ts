@@ -82,15 +82,70 @@ function inRing(r: Float64Array, x: number, y: number) {
   return inside;
 }
 
-/** Micro-regione EAWS che contiene il punto (la più specifica), o null. */
+/** Distanza approssimata (km) dal punto al bordo di un anello. */
+function ringDistKm(r: Float64Array, x: number, y: number) {
+  const kx = 111.32 * Math.cos((y * Math.PI) / 180), ky = 110.57;
+  let best = Infinity;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    const ax = (r[j] - x) * kx, ay = (r[j + 1] - y) * ky, bx = (r[i] - x) * kx, by = (r[i + 1] - y) * ky;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
+/** Micro-regione EAWS che contiene il punto (la più specifica). Se il punto cade in un "buco" delle zone
+ *  semplificate (tipicamente il fondovalle, es. Susa), usa la zona più vicina entro 15 km. */
 export async function regionAt(p: LatLon): Promise<string | null> {
   let best: string | null = null;
-  for (const r of await loadPolys()) {
+  const all = await loadPolys();
+  for (const r of all) {
     const [w, s, e, n] = r.bbox;
     if (p.lon < w || p.lon > e || p.lat < s || p.lat > n) continue;
     if (r.rings.some((ring) => inRing(ring, p.lon, p.lat)) && (!best || r.id.length > best.length)) best = r.id;
   }
-  return best;
+  if (best) return best;
+  let near: string | null = null, nd = 15;
+  for (const r of all) {
+    const [w, s, e, n] = r.bbox;
+    if (p.lon < w - 0.25 || p.lon > e + 0.25 || p.lat < s - 0.2 || p.lat > n + 0.2) continue;
+    for (const ring of r.rings) { const d = ringDistKm(ring, p.lon, p.lat); if (d < nd) { nd = d; near = r.id; } }
+  }
+  return near;
+}
+
+// ---------------- mappa del pericolo (zone colorate) ----------------
+const SOURCES = (date: string) => [
+  `https://static.avalanche.report/bulletins/${date}/${date}_EUREGIO_it_CAAMLv6.json`,
+  ...['IT-21', 'IT-23', 'IT-25', 'IT-34', 'IT-36'].map((k) => `https://static.avalanche.report/eaws_bulletins/${date}/${date}-${k}.json`),
+];
+
+/** Zone EAWS colorate col grado di pericolo del giorno (massimo tra le quote). Zone senza bollettino escluse. */
+export async function dangerGeoJSON(t = Date.now()): Promise<{ fc: GeoJSON.FeatureCollection; date: string; count: number }> {
+  const date = ymd(t);
+  const lists = await Promise.all(SOURCES(date).map((u) => loadFile(u).catch(() => null)));
+  const level = new Map<string, { max: number; hi: number; lo: number; name: string }>();
+  for (const list of lists) for (const b of list ?? []) {
+    const lv = b.dangerRatings.map((r) => ({ l: LEVEL[r.mainValue] ?? 0, up: !!r.elevation?.lowerBound, down: !!r.elevation?.upperBound }));
+    const max = Math.max(0, ...lv.map((x) => x.l));
+    const hi = Math.max(0, ...lv.filter((x) => !x.down).map((x) => x.l));
+    const lo = Math.max(0, ...lv.filter((x) => !x.up).map((x) => x.l));
+    for (const r of b.regions) level.set(r.regionID, { max, hi, lo, name: r.name });
+  }
+  const features: GeoJSON.Feature[] = [];
+  for (const r of await loadPolys()) {
+    const L = level.get(r.id);
+    if (!L || !L.max) continue;
+    for (const ring of r.rings) {
+      const coords: [number, number][] = [];
+      for (let i = 0; i < ring.length; i += 2) coords.push([ring[i], ring[i + 1]]);
+      if (coords.length > 2) coords.push(coords[0]);
+      features.push({ type: 'Feature', properties: { id: r.id, level: L.max, hi: L.hi, lo: L.lo, name: L.name },
+        geometry: { type: 'Polygon', coordinates: [coords] } });
+    }
+  }
+  return { fc: { type: 'FeatureCollection', features }, date, count: level.size };
 }
 
 // ---------------- bollettini ----------------
