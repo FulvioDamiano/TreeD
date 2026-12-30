@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TreeD icona, R2 "sentiero nel bosco": abete rifinito + abete piccolo dietro, sentiero tratteggiato a tornante fino al tronco.
+     GENERATO da scripts/icons/design-trees.mjs. Master 108x108 (griglia icona adattiva Android),
+     zona sicura: cerchio r=33 attorno a (54,54). Solo <path> nel gruppo foreground (vedi make-icons.mjs). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#17703C"/>
+      <stop offset="1" stop-color="#11502B"/>
+    </linearGradient>
+  </defs>
+  <rect id="background" x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+  <g id="foreground">
+    <path d="M71,50.45Q76.17,57.97 82,63.65Q71,60.35 60,63.65Q65.83,57.97 71,50.45ZM71,44.95Q74.88,51.22 79.25,55.95Q71,52.65 62.75,55.95Q67.12,51.22 71,44.95ZM71,40Q73.58,44.7 76.5,48.25Q71,44.95 65.5,48.25Q68.42,44.7 71,40ZM69.57,62h2.86v4.4h-2.86z" fill="#FFFFFF" fill-opacity="0.4"/>
+    <path d="M48,60V68" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48,39Q57.4,52.68 68,63Q48,57 28,63Q38.6,52.68 48,39Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M48,39Q57.4,52.68 68,63Q58,60 48,60Z" fill="#CDEFD8" stroke="#CDEFD8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M48,29Q55.05,40.4 63,49Q48,43 33,49Q40.95,40.4 48,29Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M48,29Q55.05,40.4 63,49Q55.5,46 48,46Z" fill="#CDEFD8" stroke="#CDEFD8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M48,20Q52.7,28.55 58,35Q48,29 38,35Q43.3,28.55 48,20Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M48,20Q52.7,28.55 58,35Q53,32 48,32Z" fill="#CDEFD8" stroke="#CDEFD8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M36,80L36.73,80.21L37.36,80.37L38.1,80.56L38.73,80.72L39.46,80.89L39.98,81M43.06,81.61L43.76,81.72L44.46,81.83L45.16,81.93L45.84,82.02L46.52,82.1L47.01,82.15M50.24,82.37L50.94,82.39L51.63,82.4L52.3,82.4L53.03,82.38L53.74,82.34L54.2,82.31M57.35,81.84L58.04,81.66L58.68,81.44L59.35,81.16L59.93,80.84L60.52,80.4L60.85,80.06" fill="none" stroke="#FBBF24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M61,76.5L60.56,75.95L60.07,75.43L59.55,74.95L59.02,74.51L58.69,74.27M55.89,72.78L55.23,72.53L54.57,72.3L53.89,72.09L53.22,71.9L52.85,71.79" fill="none" stroke="#FBBF24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M31.6,80a3.4,3.4 0 1,0 6.8,0a3.4,3.4 0 1,0 -6.8,0z" fill="#FBBF24"/>
+  </g>
+</svg>

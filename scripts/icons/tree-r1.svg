@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TreeD icona, R1 "rifinita": abete slanciato a piani curvi con lato in ombra, traccia a S con punto d'arrivo.
+     GENERATO da scripts/icons/design-trees.mjs. Master 108x108 (griglia icona adattiva Android),
+     zona sicura: cerchio r=33 attorno a (54,54). Solo <path> nel gruppo foreground (vedi make-icons.mjs). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#17703C"/>
+      <stop offset="1" stop-color="#11502B"/>
+    </linearGradient>
+  </defs>
+  <rect id="background" x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+  <g id="foreground">
+    <path d="M50,61V69" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M50,40Q59.4,53.68 70,64Q50,58 30,64Q40.6,53.68 50,40Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M50,40Q59.4,53.68 70,64Q60,61 50,61Z" fill="#CDEFD8" stroke="#CDEFD8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M50,30Q57.05,41.4 65,50Q50,44 35,50Q42.95,41.4 50,30Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M50,30Q57.05,41.4 65,50Q57.5,47 50,47Z" fill="#CDEFD8" stroke="#CDEFD8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M50,21Q54.7,29.55 60,36Q50,30 40,36Q45.3,29.55 50,21Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M50,21Q54.7,29.55 60,36Q55,33 50,33Z" fill="#CDEFD8" stroke="#CDEFD8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M50,70C50,75 56,75.5 61,75.5C66,75.5 70,77 71,80.5" fill="none" stroke="#FBBF24" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M67.7,81.2a3.9,3.9 0 1,0 7.8,0a3.9,3.9 0 1,0 -7.8,0z" fill="#FBBF24"/>
+  </g>
+</svg>
