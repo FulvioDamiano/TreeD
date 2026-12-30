@@ -21,6 +21,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   // pagine di accesso di Firebase (/__/auth/...): mai dalla cache
   if (url.pathname.startsWith('/__/')) return;
+  // pagina pubblica "Segui la mia gita": sempre dalla rete (e non deve sostituire l'app in cache)
+  if (url.pathname.endsWith('/segui.html')) return;
 
   // pagina: prima la rete (per avere sempre l'ultima versione), poi la cache
   // (con poco campo in montagna non aspetta più di 3 s, poi usa la copia salvata)

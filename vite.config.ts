@@ -34,6 +34,8 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
+      // segui.html: pagina pubblica "Segui la mia gita" (per chi non ha l'app)
+      input: { main: 'index.html', segui: 'segui.html' },
       output: {
         // il server locale di Capacitor non conosce il MIME di .mjs: il worker MapLibre esce come .js
         assetFileNames: (info) =>

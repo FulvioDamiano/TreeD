@@ -5,7 +5,8 @@
 //
 // Firestore:
 //   groups/{codice}               { name, owner, created }
-//   groups/{codice}/members/{uid} { name, photo, sharing, until, lat?, lon?, acc?, t? }
+//   groups/{codice}/members/{uid} { name, sharing, until, lat?, lon?, acc?, t?, ski? }
+//   ski = { day: 'AAAA-MM-GG', descent, maxSpeed (km/h), runs, km }: riepilogo dello sci di oggi (classifica)
 import type * as maplibregl from 'maplibre-gl';
 import { Marker } from 'maplibre-gl';
 import { Capacitor } from '@capacitor/core';
@@ -18,6 +19,10 @@ import { getProfile, initials, onProfile } from './profile';
 import { lastKnown } from './locate';
 import { dist, fmtDist } from './geo';
 import { BG } from './recorder';
+import type { TrackPoint } from './geo';
+import { listTracks } from './db';
+import { guessActivity, statsFor } from './activity';
+import { initLive, liveActive, liveAct, liveCardHtml, livePush, onLiveChange } from './live';
 
 interface Member {
   uid: string;
@@ -29,7 +34,10 @@ interface Member {
   lon?: number;
   acc?: number;
   t?: number;
+  ski?: SkiDay;
 }
+
+interface SkiDay { day: string; descent: number; maxSpeed: number; runs: number; km: number }
 
 interface Deps {
   map: maplibregl.Map;
@@ -40,6 +48,8 @@ interface Deps {
   escapeHtml: (s: string) => string;
   signIn: () => Promise<void>;
   isOpen: () => boolean;
+  /** Punti della registrazione in corso (vuoto se non si registra): per la classifica dello sci. */
+  recPoints?: () => TrackPoint[];
 }
 
 const SHARE_HOURS = 8;
@@ -114,6 +124,7 @@ function listen() {
   const db = firestore();
   if (!db || !group) return;
   unsub?.();
+  skiChecked = 0;
   const onErr = (e: any) => {
     console.warn('gruppo', e);
     D.toast(e.code === 'permission-denied' ? 'Gruppo non accessibile: le regole del database vanno aggiornate (vedi “PER TE”)' : `Gruppo: ${e.message}`, 6000);
@@ -126,6 +137,7 @@ function listen() {
     }));
     paintMarkers();
     render();
+    publishSki();
   }, onErr);
   const u2 = onSnapshot(collection(db, 'groups', group.code, 'photos'), (snap) => {
     photos = new Map(snap.docs.map((d) => [d.id, (d.data().photo as string | null) ?? null]));
@@ -161,27 +173,20 @@ async function startSharing(until = Date.now() + SHARE_HOURS * 3600_000) {
   localStorage.setItem('groupShareUntil', String(until));
   await setDoc(doc(db, 'groups', group.code, 'members', user.uid), { sharing: true, until }, { merge: true });
   lastSent = null;
-  if (!stopWatch) stopWatch = await watch();
   clearTimeout(expiryTimer);
   expiryTimer = window.setTimeout(() => { stopSharing(); D.toast('Condivisione della posizione terminata (8 ore)'); }, until - Date.now());
   // invia subito l'ultima posizione nota, se recente
   const lk = lastKnown();
   if (lk && Date.now() - lk.time < 5 * 60_000) feed({ lat: lk.lat, lon: lk.lon, accuracy: lk.accuracy });
-  // da fermi il GPS non manda posizioni nuove: ogni 2 minuti conferma la posizione (se il GPS è vivo)
-  clearInterval(heartbeat);
-  heartbeat = window.setInterval(() => {
-    if (lastFix && Date.now() - lastFix.t < 10 * 60_000) feed(lastFix, true);
-  }, 120_000);
+  await syncWatch();
   paintChip();
   render();
 }
 
 async function stopSharing(silent = false) {
   clearTimeout(expiryTimer);
-  clearInterval(heartbeat);
   localStorage.removeItem('groupShareUntil');
-  stopWatch?.();
-  stopWatch = null;
+  syncWatch();
   const db = firestore();
   if (db && user && group) {
     const w = setDoc(doc(db, 'groups', group.code, 'members', user.uid), { sharing: false, until: 0, lat: deleteField(), lon: deleteField(), acc: deleteField(), t: deleteField() }, { merge: true });
@@ -191,19 +196,43 @@ async function stopSharing(silent = false) {
   render();
 }
 
+/** Il GPS di condivisione serve se si condivide con il gruppo o con il link "Segui la mia gita". */
+const watchNeeded = () => (!!group && !!user && shareUntil() > Date.now()) || liveActive();
+let watchBusy = false;
+
+/** Accende o spegne il GPS di condivisione (uno solo per gruppo e link) e il "battito" da fermi. */
+async function syncWatch() {
+  if (watchBusy) return;
+  watchBusy = true;
+  try {
+    if (watchNeeded() && !stopWatch) stopWatch = await watch();
+    if (!watchNeeded() && stopWatch) { stopWatch(); stopWatch = null; }
+  } finally { watchBusy = false; }
+  // riallinea se nel frattempo lo stato è cambiato
+  if (watchNeeded() !== !!stopWatch) return syncWatch();
+  clearInterval(heartbeat);
+  heartbeat = undefined;
+  if (stopWatch) {
+    // da fermi il GPS non manda posizioni nuove: ogni 2 minuti conferma la posizione (se il GPS è vivo)
+    heartbeat = window.setInterval(() => {
+      if (lastFix && Date.now() - lastFix.t < 10 * 60_000) feed(lastFix, true);
+    }, 120_000);
+  }
+}
+
 /** GPS mentre si condivide. Su Android con il servizio in background (notifica fissa), così continua a schermo spento. */
 async function watch(): Promise<() => void> {
   const onFix = (lat: number, lon: number, accuracy: number) => {
     // in background il timer delle 8 ore può non scattare: controlla la scadenza a ogni posizione
     const until = Number(localStorage.getItem('groupShareUntil') || 0);
-    if (until && Date.now() > until) { stopSharing(); return; }
+    if (until && Date.now() > until) stopSharing();
     feed({ lat, lon, accuracy });
   };
   if (native) {
     try {
       const id = await BG.addWatcher({
         backgroundTitle: 'TreeD condivide la tua posizione',
-        backgroundMessage: `Il tuo gruppo ti vede sulla mappa`,
+        backgroundMessage: liveActive() ? 'Chi ha il tuo link ti vede sulla mappa' : 'Il tuo gruppo ti vede sulla mappa',
         requestPermissions: true, stale: false, distanceFilter: 20,
       }, (loc) => { if (loc) onFix(loc.latitude, loc.longitude, loc.accuracy); });
       return () => { BG.removeWatcher({ id }).catch(() => {}); };
@@ -224,9 +253,11 @@ async function watch(): Promise<() => void> {
 
 /** Posizione nuova (anche dal registratore): inviala se ti sei spostato o se è passato un minuto. */
 export function feed(f: { lat: number; lon: number; accuracy: number }, beat = false) {
-  if (!group || !user || shareUntil() < Date.now() || f.accuracy > 150) return;
+  if (f.accuracy > 150) return;
   const now = Date.now();
   if (!beat) lastFix = { lat: f.lat, lon: f.lon, accuracy: f.accuracy, t: now };
+  livePush(f, beat);
+  if (!group || !user || shareUntil() < now) return;
   if (lastSent && !beat) {
     const moved = dist(lastSent, f);
     if (!((moved >= 25 && now - lastSent.t >= 15_000) || now - lastSent.t >= 60_000)) return;
@@ -293,6 +324,61 @@ function paintChip() {
   $('grCount').textContent = others ? String(others) : '';
 }
 
+// ---------------- classifica dello sci ----------------
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+let skiChecked = 0;
+let skiSent = '';
+
+/** Riepilogo dello sci di oggi: tracce di sci salvate oggi + registrazione in corso (se è sci). */
+async function todaySki(): Promise<SkiDay | null> {
+  const day = dayKey();
+  let descent = 0, runs = 0, dist = 0, vmax = 0, any = false;
+  const add = (s: ReturnType<typeof statsFor>) => {
+    if (!s.ski) return;
+    any = true;
+    descent += s.ski.descent; runs += s.ski.runs; dist += s.ski.skiDist; vmax = Math.max(vmax, s.maxSpeed ?? 0);
+  };
+  for (const m of await listTracks()) if (m.activity === 'ski' && dayKey(m.created) === day) add(m.stats);
+  const rec = D.recPoints?.() ?? [];
+  const t0 = rec.find((p) => p.time != null)?.time;
+  if (rec.length >= 20 && t0 != null && dayKey(t0) === day && guessActivity(rec) === 'ski') add(statsFor(rec, 'ski'));
+  if (!any) return null;
+  return { day, descent: Math.round(descent), maxSpeed: Math.round(vmax * 3.6), runs, km: Math.round(dist / 100) / 10 };
+}
+
+/** Pubblica il riepilogo nella propria scheda del gruppo (al più ogni 5 minuti, solo se cambia). */
+async function publishSki(minGap = 5 * 60_000) {
+  const db = firestore();
+  if (!db || !user || !group || Date.now() - skiChecked < minGap) return;
+  skiChecked = Date.now();
+  if (!members.has(user.uid)) { skiChecked = 0; return; } // scheda non ancora arrivata: riprova
+  const s = await todaySki().catch(() => null);
+  if (!s || !group || !user) return;
+  const key = `${group.code}|${JSON.stringify(s)}`;
+  if (key === skiSent) return;
+  await setDoc(doc(db, 'groups', group.code, 'members', user.uid), { ski: s }, { merge: true })
+    .then(() => { skiSent = key; })
+    .catch((e) => console.warn('classifica sci', e));
+}
+
+function skiBoardHtml(): string {
+  const day = dayKey();
+  const rows = [...members.values()].filter((m) => m.ski && m.ski.day === day && typeof m.ski.descent === 'number')
+    .sort((a, b) => b.ski!.descent - a.ski!.descent || b.ski!.maxSpeed - a.ski!.maxSpeed);
+  if (!rows.length) return '';
+  const top = (k: 'descent' | 'maxSpeed' | 'runs') => Math.max(...rows.map((m) => m.ski![k]));
+  const best = { descent: top('descent'), maxSpeed: top('maxSpeed'), runs: top('runs') };
+  const cell = (k: keyof typeof best, v: string, m: Member) =>
+    `<span class="${rows.length > 1 && m.ski![k] === best[k] && best[k] > 0 ? 'top' : ''}">${v}</span>`;
+  return `<div class="gr-ski"><h4>⛷️ Classifica di oggi</h4>
+    <div class="gr-ski-head"><span></span><span>Dislivello</span><span>Velocità</span><span>Discese</span></div>
+    <ol>${rows.map((m, i) => `<li>
+      <div class="who"><em>${i + 1}</em>${avatarHtml(m, 'fr-av sm')}<b>${D.escapeHtml(m.name)}${m.uid === user?.uid ? ' (tu)' : ''}</b></div>
+      ${cell('descent', `${m.ski!.descent.toLocaleString('it-IT')} m`, m)}${cell('maxSpeed', `${m.ski!.maxSpeed} km/h`, m)}${cell('runs', String(m.ski!.runs), m)}
+    </li>`).join('')}</ol></div>`;
+}
+
 // ---------------- pannello ----------------
 function render() {
   if (!D || !D.isOpen()) return;
@@ -309,7 +395,8 @@ function render() {
         <button class="btn primary" data-act="create">＋ Crea</button></div>
       <div class="gr-or">oppure</div>
       <div class="gr-form"><input id="grCode" type="text" maxlength="7" placeholder="Codice ricevuto" autocapitalize="characters" autocomplete="off" />
-        <button class="btn" data-act="join">Entra</button></div>`;
+        <button class="btn" data-act="join">Entra</button></div>
+      ${liveCardHtml()}`;
     return;
   }
   const me = user ? members.get(user.uid) : undefined;
@@ -325,9 +412,11 @@ function render() {
       ? `<button class="btn block gr-live" data-act="stop">📡 Ti vedono fino alle ${fmtClock(shareUntil())} · <u>Smetti</u></button>`
       : `<button class="btn primary block" data-act="share">📡 Condividi la mia posizione (${SHARE_HOURS} ore)</button>`}
     <p class="muted hint">Indipendente dalla registrazione: non serve registrare una traccia.${native ? ' Continua anche a schermo spento.' : ''}</p>
+    ${liveCardHtml()}
     <ul class="gr-list">${list.map((m) => `<li data-uid="${m.uid}" class="${isSharing(m) ? '' : 'off'}">
       ${avatarHtml(m)}<div><b>${D.escapeHtml(m.name)}${m.uid === user?.uid ? ' (tu)' : ''}</b><small>${D.escapeHtml(status(m))}</small></div></li>`).join('')}
     </ul>
+    ${skiBoardHtml()}
     ${!me ? '<p class="muted">Connessione al gruppo…</p>' : ''}
     ${native ? '' : '<p class="muted hint">Dall\'iPhone gli amici ti vedono solo mentre l\'app è aperta con lo schermo acceso.</p>'}
     <button class="btn small danger" data-act="leave">Esci dal gruppo</button>`;
@@ -344,6 +433,7 @@ async function invite() {
 }
 
 async function act(a: string) {
+  if (a.startsWith('live-')) { await liveAct(a); render(); return; }
   try {
     if (a === 'signin') return await D.signIn();
     if (a === 'create') {
@@ -376,10 +466,12 @@ async function act(a: string) {
 }
 
 /** Il pannello è stato aperto. */
-export function groupOpened() { render(); }
+export function groupOpened() { render(); publishSki(60_000); }
 
 export function initGroups(deps: Deps) {
   D = deps;
+  initLive(deps);
+  onLiveChange(() => { syncWatch(); render(); });
   $('grBody').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (b) return act(b.dataset.act!);
@@ -424,5 +516,5 @@ export function initGroups(deps: Deps) {
   });
 
   // "x min fa" e pallini grigi si aggiornano col tempo
-  setInterval(() => { if (group) { paintMarkers(); render(); } }, 30_000);
+  setInterval(() => { if (group) { paintMarkers(); render(); publishSki(); } else if (liveActive()) render(); }, 30_000);
 }

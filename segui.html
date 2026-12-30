@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1620" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  <title>Segui la gita · TreeD</title>
+  <style>
+    :root { --bg: #0b1620; --panel: #12212d; --panel-2: #1b3040; --text: #eef2f6; --muted: #93a0ae; --accent: #16a34a; --danger: #e5484d; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+    #map { position: fixed; inset: 0; }
+    .card { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 5;
+      background: rgba(18, 33, 45, .96); border-radius: 16px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.35);
+      max-width: 520px; margin: 0 auto; }
+    .brand { font-weight: 800; font-size: 13px; color: var(--muted); letter-spacing: .3px; }
+    .brand span { color: var(--accent); }
+    h1 { font-size: 19px; margin: 2px 0 4px; }
+    .line { color: var(--muted); font-size: 14px; margin: 2px 0; }
+    .line b { color: var(--text); font-weight: 600; }
+    .alert { margin-top: 8px; border-radius: 10px; padding: 9px 11px; font-size: 14px; font-weight: 600; }
+    .alert.red { background: #7f1d1d; color: #fff; border: 1px solid #ef4444; }
+    .alert.amber { background: #4a3410; color: #fde68a; border: 1px solid #b7791f; font-weight: 500; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .actions a, .actions button { flex: 1; text-align: center; text-decoration: none; border: 0; border-radius: 10px; padding: 10px 8px;
+      background: var(--panel-2); color: var(--text); font: 600 14px system-ui, sans-serif; }
+    .hidden { display: none !important; }
+    .me { width: 22px; height: 22px; border-radius: 50%; background: #0ea5e9; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(14,165,233,.3); }
+    .me.stale { background: #94a3b8; box-shadow: 0 0 0 6px rgba(148,163,184,.3); }
+    .ended { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; z-index: 6; background: var(--bg); }
+    .ended h1 { font-size: 22px; }
+    .ended p { color: var(--muted); max-width: 340px; }
+    .maplibregl-ctrl-attrib { font-size: 10px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="card" class="card">
+    <div class="brand">Tree<span>D</span> · Segui la gita</div>
+    <h1 id="who">Caricamento…</h1>
+    <div id="pos" class="line"></div>
+    <div id="info" class="line"></div>
+    <div id="alert" class="alert hidden"></div>
+    <div id="actions" class="actions hidden">
+      <button id="btnCenter" type="button">◎ Centra</button>
+      <a id="lnkMaps" target="_blank" rel="noopener noreferrer">Apri in Google Maps</a>
+    </div>
+  </div>
+  <div id="ended" class="ended hidden">
+    <div>
+      <h1>Condivisione terminata</h1>
+      <p id="endedMsg">Chi ti ha mandato il link ha smesso di condividere la posizione, oppure il link è scaduto.</p>
+    </div>
+  </div>
+  <script type="module" src="/src/segui.ts"></script>
+</body>
+</html>

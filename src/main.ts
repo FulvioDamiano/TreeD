@@ -905,6 +905,7 @@ initGroups({
   map, sheet, dialog, toast, busy, escapeHtml,
   signIn: doSignIn,
   isOpen: () => !$('panel-group').classList.contains('hidden'),
+  recPoints: () => (recorder.state === 'idle' ? [] : recorder.points),
 });
 
 // versione web (iPhone): avviso di registrare a schermo acceso
