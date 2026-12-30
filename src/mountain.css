@@ -1,0 +1,47 @@
+/* Meteo, valanghe e rifugi (moduli weather.ts, avalanche.ts, poi.ts) */
+.wx-card { background: var(--panel-2); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: 14px; }
+.wx-card.hidden { display: none; }
+.wx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; margin-bottom: 8px; }
+.wx-time { font-weight: 500; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.wx-time input { background: var(--panel); color: var(--text); border: 1px solid #27404f; border-radius: 8px; padding: 4px 6px; font-size: 14px; color-scheme: dark; }
+.wx-days { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 8px; padding: 0 2px 2px; scrollbar-width: none; }
+.wx-day { flex: none; border: 1px solid #27404f; background: transparent; color: var(--muted); border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; text-transform: capitalize; }
+.wx-day.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.wx-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid #27404f; }
+.wx-where { font-weight: 600; font-size: 13px; line-height: 1.2; }
+.wx-where small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+.wx-vals { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
+.wx-vals b { font-size: 16px; }
+.wx-vals small { color: var(--muted); }
+.wx-ic { font-size: 20px; line-height: 1; }
+.wx-info { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12.5px; padding-top: 6px; border-top: 1px solid #27404f; }
+.wx-warn { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #3a3214; color: #fde68a; font-size: 13px; line-height: 1.35; }
+.wx-warn.bad { background: #3a1f22; color: #ffb4b6; }
+.wx-credit { color: var(--muted); font-size: 11px; text-align: right; margin-top: 6px; }
+.wx-dialog { padding: 0; background: none; margin: 0 0 10px; }
+.wx-dialog .wx-sub { margin: 0 0 6px; font-size: 12px; }
+.wx-daily { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
+.wx-dd { background: var(--panel-2); border-radius: 10px; padding: 6px 2px; text-align: center; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.wx-dd small { color: var(--muted); font-size: 11px; text-transform: capitalize; }
+.wx-dd b { font-size: 15px; }
+.wx-dialog .wx-row:first-of-type { border-top: 0; }
+
+.ava { margin-top: 8px; padding-top: 8px; border-top: 1px solid #27404f; }
+.wx-dialog .ava { background: var(--panel-2); border-radius: 10px; padding: 8px 10px; border-top: 0; }
+.ava-head { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 4px; }
+.ava-zone { color: var(--muted); font-weight: 500; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ava-lvl { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: #111; font-weight: 800; font-size: 13px; flex: none; }
+.ava-lvl.l5 { color: #fff; background: repeating-linear-gradient(45deg, #000 0 5px, #d00 5px 10px) !important; }
+.ava-lvl.l0 { color: #111; }
+.ava-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; }
+.ava-row .ava-lvl { width: 18px; height: 18px; font-size: 11px; }
+.ava-row span { color: var(--muted); }
+.ava-prob { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.ava-prob span { background: var(--panel); border: 1px solid #27404f; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+.ava-hl { font-size: 13px; margin: 6px 0 0 !important; color: var(--text) !important; }
+.ava-foot { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ava a, .poi-info a { color: var(--blue); }
+.wx-ava:empty { display: none; }
+
+.poi-info { display: grid; gap: 6px; font-size: 14px; margin-bottom: 10px; word-break: break-word; }
+.poi-src { font-size: 12px !important; }

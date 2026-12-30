@@ -16,6 +16,7 @@ import { estimate, type Area } from './offline';
 import { attachSearch, type Place } from './search';
 import { lastKnown, quickFix, remember } from './locate';
 import { sampleElevations } from './dem';
+import { showRouteWeather } from './weather';
 
 export interface Fix { lat: number; lon: number; accuracy: number; altitude: number | null }
 
@@ -89,6 +90,7 @@ export async function openRoute(id: string) {
   $('btnRouteEdit').classList.toggle('hidden', r.source !== 'plan');
   $('btnNavStart').textContent = nav?.route.id === r.id ? '■ Termina navigazione' : '🧭 Inizia navigazione';
   drawTrackProfile($<HTMLCanvasElement>('rtProfile'), r.points);
+  showRouteWeather('rtProfile', r.points);
   await D.mapReady;
   setRoute(D.map, r.points, [r.points[0], r.points[r.points.length - 1]]);
   fitPoints(r.points);
@@ -434,6 +436,7 @@ function renderPlan() {
     : statsHtml({ distance: 0, gain: 0, loss: 0, minEle: null, maxEle: null, time: 0 }, isBike(pl.profile)).replace(/<b>[^<]*<\/b>/g, '<b>–</b>');
   drawTrackProfile($<HTMLCanvasElement>('peProfile'), ready ? pts : []);
   if (ready && fitAfterLoop) { fitAfterLoop = false; fitPoints(pts); }
+  showRouteWeather('peProfile', ready ? pts : null);
   $('btnPeSave').toggleAttribute('disabled', !ready);
   shownWps = pl.wps.map((w, i) => {
     const prev = pl.segs[i - 1]?.pts, next = pl.segs[i]?.pts;
@@ -703,8 +706,16 @@ async function pickPlace(p: Place) {
   }).catch(() => {});
   const r = await dlg;
   if (r.id === 'no') return;
+  await planFromPlace(p, r.id as 'from' | 'to');
+}
+
+/** true durante la pianificazione (i tocchi sulla mappa aggiungono tappe). */
+export const isPlanning = () => plan != null;
+
+/** Nuovo percorso che parte da un luogo o che ci arriva (dalla mia posizione). Usato anche dai rifugi sulla mappa. */
+export async function planFromPlace(p: Waypoint & { name: string }, how: 'from' | 'to') {
   startPlan();
-  if (r.id === 'from') {
+  if (how === 'from') {
     addWaypoint({ lat: p.lat, lon: p.lon, name: p.name });
     D.toast('Ora tocca la mappa o cerca la meta', 3500);
     return;
