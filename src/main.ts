@@ -30,6 +30,7 @@ import { feed as groupFeed, groupOpened, initGroups } from './groupUI';
 import { hideTrackPhotos, initPhotos, photosForFlyover, showTrackPhotos } from './photos';
 import { deletePhotosOf } from './db';
 import { feed as navFeed, initNav, navOnTab, navRecordingChanged, resumeNav, routeFromPoints } from './navUI';
+import { initMountain, MOUNTAIN_CREDITS } from './mountain';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -776,6 +777,7 @@ $('btnInfo').addEventListener('click', () => {
       <dt>Modello del terreno</dt><dd>${ATTRIBUTION.dem} (Terrarium, SRTM e altre fonti)</dd>
       <dt>Ricerca luoghi</dt><dd>Photon di komoot · dati © OpenStreetMap contributors (ODbL)</dd>
       <dt>Calcolo percorsi</dt><dd>BRouter (brouter.de) · dati © OpenStreetMap contributors</dd>
+      ${MOUNTAIN_CREDITS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}
       <dt>Motore mappa</dt><dd>MapLibre GL JS (licenza BSD)</dd>
       <dt>Codifica video</dt><dd>Mediabunny (licenza MPL-2.0)</dd>
       <dt>Lettura dati delle foto</dt><dd>exifr (licenza MIT)</dd>
@@ -1081,3 +1083,4 @@ initNav({
   setFollowing,
   startDownload,
 });
+initMountain({ map, mapReady, dialog, toast, escapeHtml });
