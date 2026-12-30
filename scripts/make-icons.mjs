@@ -4,12 +4,13 @@
 //  - PWA / iPhone: icon-192, icon-512, icon-maskable-512, apple-touch-icon, favicon.
 // I PNG sono disegnati da Microsoft Edge headless (DevTools Protocol): nessuna dipendenza npm.
 //
-// Uso:  node scripts/make-icons.mjs [--variant a|b|c] [--preview file.png] [--no-write]
-//   --variant   quale master usare (predefinita: a)
-//   --preview   salva anche un'anteprima di confronto di tutte le varianti
+// Uso:  node scripts/make-icons.mjs [--variant a|b|c|tree-1a...] [--preview file.png [--compare tree-1,tree-2]] [--no-write]
+//   --variant   quale master usare: a|b|c (variant-x.svg) o il nome di un file in scripts/icons, es. tree-1a (predefinita: a)
+//   --preview   salva anche un'anteprima di confronto (varianti a/b/c, oppure i gruppi indicati con --compare)
+//   --compare   es. tree-1,tree-2,tree-3,tree-4: una riga per concetto con tutte le sue palette
 //   --no-write  non tocca i file del progetto (utile solo con --preview)
 // Variabile EDGE per indicare un altro browser Chromium (es. Chrome).
-import { readFileSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -21,12 +22,15 @@ const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[
 const variant = opt('--variant', 'a').toLowerCase();
 const preview = opt('--preview', null);
 const write = !args.includes('--no-write');
+const compare = opt('--compare', null); // es. tree-1,tree-2: griglia con tutte le palette di ogni concetto
 const VARIANTS = ['a', 'b', 'c'];
-if (!VARIANTS.includes(variant)) throw new Error(`variante sconosciuta: ${variant}`);
+const iconsDir = join(root, 'scripts', 'icons');
+const masterFile = (v) => [join(iconsDir, `${v}.svg`), join(iconsDir, `variant-${v}.svg`)].find((p) => existsSync(p));
+if (!masterFile(variant)) throw new Error(`variante sconosciuta: ${variant} (attese: ${readdirSync(iconsDir).filter((n) => n.endsWith('.svg')).map((n) => n.replace(/^variant-|\.svg$/g, '')).join(', ')})`);
 
 // ---------- lettura del master ----------
 function loadMaster(v) {
-  const svg = readFileSync(join(root, 'scripts', 'icons', `variant-${v}.svg`), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const svg = readFileSync(masterFile(v), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const defs = svg.match(/<defs>[\s\S]*?<\/defs>/)[0];
   const bg = svg.match(/<rect id="background"[^>]*\/>/)[0];
   const fg = svg.match(/<g id="foreground">([\s\S]*?)<\/g>/)[1];
@@ -96,7 +100,7 @@ function writeAndroidVectors(m) {
 // shape: 'square' (pieno), 'rounded' (angoli arrotondati), 'circle', 'fg' (solo primo piano, trasparente)
 // scale: ingrandimento del primo piano attorno al centro (1 = griglia adattiva 108, dove si vede il cerchio centrale di 72)
 function iconSvg(m, { size, shape = 'square', scale = 1, mono = null, id = 'i' }) {
-  const fg = mono ? m.fg.replace(/#FFFFFF/gi, mono.fg) : m.fg;
+  const fg = mono ? m.fg.replace(/#[0-9A-F]{6}\b/gi, mono.fg) : m.fg;
   const defs = m.defs.replace(/id="bg"/, `id="bg${id}"`);
   const bg = mono ? `<rect width="108" height="108" fill="${mono.bg}"/>` : m.bg.replace('url(#bg)', `url(#bg${id})`);
   const clip = shape === 'rounded' ? `<clipPath id="c${id}"><rect width="108" height="108" rx="24"/></clipPath>`
@@ -131,10 +135,15 @@ async function openBrowser() {
   await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   const { frameTree } = await send('Page.getFrameTree');
   return {
-    async shot(html, width, height, file) {
+    async shot(html, width, height, file, fit = false) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await send('Page.setDocumentContent', { frameId: frameTree.frame.id, html: `<!DOCTYPE html><html><head><style>html,body{margin:0;background:transparent}</style></head><body>${html}</body></html>` });
       await send('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))', awaitPromise: true });
+      if (fit) { // ritaglia sulla dimensione reale del contenuto
+        const { result } = await send('Runtime.evaluate', { expression: 'JSON.stringify([document.body.firstElementChild.scrollWidth, document.body.firstElementChild.scrollHeight])', returnByValue: true });
+        [width, height] = JSON.parse(result.value);
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      }
       const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale: 1 } });
       writeFileSync(file, Buffer.from(data, 'base64'));
     },
@@ -165,6 +174,22 @@ function previewHtml() {
     ${big}${small}<div style="display:flex;gap:32px">${home(false)}${home(true)}</div></div>`;
 }
 
+// griglia di confronto: una riga per concetto (tutte le palette a 300 px) + 48 px e maschera circolare + monocromatica
+function compareHtml(prefixes) {
+  const files = readdirSync(iconsDir).filter((n) => n.endsWith('.svg')).map((n) => n.slice(0, -4));
+  const rows = prefixes.map((pre) => {
+    const names = files.filter((n) => n.startsWith(pre)).sort();
+    const ms = names.map((n) => [n, loadMaster(n)]);
+    const tiles = ms.map(([n, mm]) => `<div><div style="font:600 20px system-ui;color:#0f172a;margin-bottom:8px">${n.replace(/^tree-/, '')}</div>${iconSvg(mm, { size: 300, shape: 'rounded', scale: 1.4, id: 't' + n })}</div>`).join('');
+    const [n0, m0] = ms[0];
+    const small = `<div style="display:flex;flex-direction:column;gap:18px;padding:24px;border-radius:24px;background:linear-gradient(160deg,#4c1d95,#be185d 60%,#f59e0b);font:13px system-ui;color:#fff">
+      <div style="display:flex;gap:14px;align-items:center">${ms.map(([n, mm]) => iconSvg(mm, { size: 48, shape: 'circle', scale: 1.5, id: 's' + n })).join('')}<span>48 px</span></div>
+      <div style="display:flex;gap:14px;align-items:center">${iconSvg(m0, { size: 72, shape: 'circle', scale: 1.5, id: 'c' + n0 })}${iconSvg(m0, { size: 72, shape: 'circle', scale: 1.5, id: 'm' + n0, mono: { bg: '#D3E8CE', fg: '#1F3A1C' } })}<span>home (${n0.replace(/^tree-/, '')})<br>e icona a tema</span></div></div>`;
+    return `<div style="display:flex;gap:28px;align-items:flex-end">${tiles}${small}</div>`;
+  });
+  return `<div style="padding:32px;background:#f1f5f9;display:flex;flex-direction:column;gap:28px;width:max-content">${rows.join('')}</div>`;
+}
+
 // ---------- main ----------
 const m = loadMaster(variant);
 const browser = await openBrowser();
@@ -189,7 +214,9 @@ try {
     console.log(`Icone generate dalla variante ${variant.toUpperCase()}.`);
   }
   if (preview) {
-    await browser.shot(previewHtml(), 1728, 970, preview);
+    const prefixes = compare ? compare.split(',') : null;
+    if (prefixes) await browser.shot(compareHtml(prefixes), 2400, 2400, preview, true);
+    else await browser.shot(previewHtml(), 1728, 970, preview);
     console.log(`Anteprima: ${preview}`);
   }
 } finally {

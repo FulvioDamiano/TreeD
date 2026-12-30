@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TreeD icona, proposta 4c: abete moderno sfaccettato a due toni (effetto 3D) + traccia; palette: arancio tramonto + albero scuro + traccia bianca.
+     GENERATO da scripts/icons/design-trees.mjs. Master 108x108 (griglia icona adattiva Android),
+     zona sicura: cerchio r=33 attorno a (54,54). Solo <path> nel gruppo foreground (vedi make-icons.mjs). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#FB8A5E"/>
+      <stop offset="1" stop-color="#EE5D45"/>
+    </linearGradient>
+  </defs>
+  <rect id="background" x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+  <g id="foreground">
+    <path d="M54,20L42,38L47,38L36,54L42,54L30,70L54,70Z" fill="#2B1720" stroke="#2B1720" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M54,20L66,38L61,38L72,54L66,54L78,70L54,70Z" fill="#2B1720" fill-opacity="0.62"/>
+    <path d="M50,70h8v8h-8z" fill="#2B1720" fill-opacity="0.8"/>
+    <path d="M36,83C46,79 62,87 74,79" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
