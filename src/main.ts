@@ -158,6 +158,7 @@ function showTab(tab: Tab) {
   shownTab = tab;
   for (const t of Object.keys(TAB_GROUP)) $(`panel-${t}`).classList.toggle('hidden', t !== tab);
   document.body.classList.toggle('home', tab === 'rec');
+  document.body.classList.toggle('page-tab', tab === 'diary'); // il Diario è una pagina intera, come le Sfide
   document.body.classList.toggle('tall-sheet', tab === 'diary' || tab === 'account' || tab === 'group' || tab === 'offline');
   paintTabbar();
   syncTabHistory(tab);
@@ -430,6 +431,8 @@ async function storeTrack(name: string, points: TrackPoint[], source: 'rec' | 'g
 
 // import di GPX/FIT/TCX/ZIP (anche più file, "Apri con" e Condividi su Android): vedi importUI.ts
 initImport({ dialog, toast, escapeHtml, busy, askTrackInfo, storeTrack, openTrack, showList: () => showTab('list') });
+
+$('btnDiaryBack').addEventListener('click', () => showTab('rec'));
 
 // ---------------- elenco ----------------
 async function refreshList() {
