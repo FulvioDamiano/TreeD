@@ -40,7 +40,7 @@ export async function askVideoOptions(dialog: Dialog, title: string, photoCount:
   const pills = (key: string, opts: [string, string][], cur: string) =>
     `<div class="seg pills" data-k="${key}">${opts.map(([v, l]) =>
       `<button type="button" data-v="${v}" class="${v === cur ? 'active' : ''}">${l}</button>`).join('')}</div>`;
-  const musicNote = () => music ? `🎵 ${esc(music.name)}` : 'Scegli un brano dal telefono (MP3, M4A)';
+  const musicNote = () => music ? `${esc(music.name)}` : 'Scegli un brano dal telefono (MP3, M4A)';
 
   const wire = (box: HTMLElement) => {
     const fileIn = box.querySelector('#vMusicFile') as HTMLInputElement;
@@ -77,10 +77,10 @@ export async function askVideoOptions(dialog: Dialog, title: string, photoCount:
   };
 
   const p = dialog(`
-    <h3>🎬 Crea video 3D</h3>
+    <h3>Crea video 3D</h3>
     <div class="video-simple">
       <div class="opt-title">Formato</div>
-      ${pills('ori', [['portrait', '📱 Verticale'], ['landscape', '🖥 Orizzontale']], st.ori)}
+      ${pills('ori', [['portrait', 'Verticale'], ['landscape', 'Orizzontale']], st.ori)}
       <div class="opt-title">Durata</div>
       ${pills('spd', [[String(FAST), 'Corta'], ['1', 'Normale']], String(st.spd))}
       <div class="opt-title">Musica</div>
@@ -101,7 +101,7 @@ export async function askVideoOptions(dialog: Dialog, title: string, photoCount:
       </details>
     </div>
     <p class="video-note">Ci vuole qualche minuto: tieni lo schermo acceso e l'app aperta.</p>`,
-    [{ id: 'cancel', label: 'Annulla', cls: 'ghost' }, { id: 'go', label: '🎬 Crea video', cls: 'primary big' }], (box) => wire(box));
+    [{ id: 'cancel', label: 'Annulla', cls: 'ghost' }, { id: 'go', label: 'Crea video', cls: 'primary big' }], (box) => wire(box));
   const r = await p;
   if (r.id !== 'go') return null;
   const q = (sel: string) => r.box.querySelector(sel) as HTMLInputElement | null;

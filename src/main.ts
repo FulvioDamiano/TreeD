@@ -223,7 +223,7 @@ function updateRecUI() {
   $('gpsInfo').textContent =
     s === 'idle' ? 'GPS non attivo' :
     s === 'paused' ? 'In pausa' :
-    recorder.autoPaused ? '⏸ Pausa automatica: riparte quando ti muovi' :
+    recorder.autoPaused ? 'Pausa automatica: riparte quando ti muovi' :
     lastFix ? `GPS ±${Math.round(lastFix.accuracy)} m · ${pts.length} punti` : 'In attesa del segnale GPS…';
 }
 
@@ -706,7 +706,7 @@ $('btnVideo').addEventListener('click', async () => {
     if (musicError) toast(`Video creato senza musica: ${musicError}`, 6000);
     $('render').classList.add('hidden');
     // solo due scelte; il tocco sul pulsante serve anche al menu Condividi del browser
-    const r = await dialog('<h3>Video pronto 🎬</h3><p>Condividilo (WhatsApp, Foto → “Salva video”…) oppure salvalo sul telefono.</p>',
+    const r = await dialog('<h3>Video pronto</h3><p>Condividilo (WhatsApp, Foto → “Salva video”…) oppure salvalo sul telefono.</p>',
       [{ id: 'save', label: '⬇ Salva' }, { id: 'share', label: '↗ Condividi', cls: 'primary' }]);
     const file = `${safeName(meta.name)}_3D.${ext}`;
     const where = r.id === 'save' ? await saveFile(file, blob) : await saveAndShare(file, blob, meta.name);
@@ -1041,7 +1041,7 @@ $('btnDlView').addEventListener('click', async () => {
     const km = (dist({ lat: bbox[1], lon: bbox[0] }, { lat: bbox[1], lon: bbox[2] }) / 1000).toFixed(0);
     const km2 = (dist({ lat: bbox[1], lon: bbox[0] }, { lat: bbox[3], lon: bbox[0] }) / 1000).toFixed(0);
     (box.querySelector('#zEst') as HTMLElement).innerHTML = est.count > 30000
-      ? `⚠️ Zona troppo grande (${km}×${km2} km). Avvicina la mappa o scegli un percorso.`
+      ? `Zona troppo grande (${km}×${km2} km). Avvicina la mappa o scegli un percorso.`
       : `Circa <b>${km}×${km2} km</b> · ${est.count.toLocaleString('it-IT')} riquadri · stima <b>${fmtMB(est.bytes)}</b>`;
   };
   sel.addEventListener('change', () => {

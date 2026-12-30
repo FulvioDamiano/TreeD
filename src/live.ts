@@ -147,7 +147,7 @@ async function share() {
 
 async function askAndStart() {
   if (!currentUser()) {
-    const r = await D.dialog('<h3>🛟 Segui la mia gita</h3><p>Per creare il link serve l\'accesso con Google (chi lo riceve invece non deve accedere né installare nulla).</p>',
+    const r = await D.dialog('<h3>Segui la mia gita</h3><p>Per creare il link serve l\'accesso con Google (chi lo riceve invece non deve accedere né installare nulla).</p>',
       [{ id: 'no', label: 'Annulla' }, { id: 'yes', label: 'Accedi con Google', cls: 'primary' }]);
     if (r.id !== 'yes') return;
     await D.signIn();
@@ -156,7 +156,7 @@ async function askAndStart() {
   const routes = await listRoutes().catch(() => []);
   const navId = await getState<string>('navRoute').catch(() => undefined);
   const e = D.escapeHtml;
-  const r = await D.dialog(`<h3>🛟 Segui la mia gita</h3>
+  const r = await D.dialog(`<h3>Segui la mia gita</h3>
     <p>Un link per chi resta a casa: vede sulla mappa dove sei, senza app e senza account. Smette quando lo termini o alla scadenza.</p>
     <div class="lv-form">
       <label>Durata<select id="lvDur"><option value="8">8 ore</option><option value="12" selected>12 ore</option><option value="24">24 ore</option></select></label>
@@ -191,7 +191,7 @@ export async function liveAct(a: string) {
       if (r.id === 'yes') { await stopLive(); D.toast('Condivisione terminata'); }
     } else if (a === 'live-menu') {
       if (!liveActive()) return liveAct('live-start');
-      const r = await D.dialog(`<h3>🛟 Segui la mia gita</h3><p>Link attivo fino alle ${fmtClock(state!.until)}${state!.eta ? ` · rientro previsto ${fmtClock(state!.eta)}` : ''}.</p>`,
+      const r = await D.dialog(`<h3>Segui la mia gita</h3><p>Link attivo fino alle ${fmtClock(state!.until)}${state!.eta ? ` · rientro previsto ${fmtClock(state!.eta)}` : ''}.</p>`,
         [{ id: 'stop', label: 'Termina', cls: 'danger' }, { id: 'no', label: 'Chiudi' }, { id: 'share', label: '↗ Invia link', cls: 'primary' }]);
       if (r.id === 'share') await share();
       if (r.id === 'stop') return liveAct('live-stop');
@@ -204,12 +204,12 @@ export async function liveAct(a: string) {
 /** Riquadro per il pannello "Amici in gita". */
 export function liveCardHtml(): string {
   if (!liveActive()) {
-    return `<div class="lv-card"><div><b>🛟 Segui la mia gita</b><small>Un link per chi resta a casa: ti vede sulla mappa, senza app.</small></div>
+    return `<div class="lv-card"><div><b>Segui la mia gita</b><small>Un link per chi resta a casa: ti vede sulla mappa, senza app.</small></div>
       <button class="btn small" data-act="live-start">Crea link</button></div>`;
   }
   const s = state!;
   const sent = s.sent ? `ultima posizione alle ${fmtClock(s.sent)}` : 'in attesa del GPS…';
-  return `<div class="lv-card on"><div><b>🛟 Ti seguono fino alle ${fmtClock(s.until)}</b><small>${s.eta ? `Rientro previsto ${fmtClock(s.eta)} · ` : ''}${sent}</small></div>
+  return `<div class="lv-card on"><div><b>Ti seguono fino alle ${fmtClock(s.until)}</b><small>${s.eta ? `Rientro previsto ${fmtClock(s.eta)} · ` : ''}${sent}</small></div>
     <button class="btn small" data-act="live-share">↗ Invia</button><button class="btn small danger" data-act="live-stop">Termina</button></div>`;
 }
 
@@ -218,7 +218,7 @@ function paintButton() {
   if (!b) return;
   const on = liveActive();
   b.classList.toggle('on', on);
-  b.textContent = on ? `🛟 Ti seguono fino alle ${fmtClock(state!.until)}` : '🛟 Segui la mia gita (link per casa)';
+  b.textContent = on ? `Ti seguono fino alle ${fmtClock(state!.until)}` : 'Segui la mia gita (link per casa)';
 }
 
 export function initLive(deps: LiveDeps) {

@@ -371,7 +371,7 @@ function skiBoardHtml(): string {
   const best = { descent: top('descent'), maxSpeed: top('maxSpeed'), runs: top('runs') };
   const cell = (k: keyof typeof best, v: string, m: Member) =>
     `<span class="${rows.length > 1 && m.ski![k] === best[k] && best[k] > 0 ? 'top' : ''}">${v}</span>`;
-  return `<div class="gr-ski"><h4>⛷️ Classifica di oggi</h4>
+  return `<div class="gr-ski"><h4>Classifica sci di oggi</h4>
     <div class="gr-ski-head"><span></span><span>Dislivello</span><span>Velocità</span><span>Discese</span></div>
     <ol>${rows.map((m, i) => `<li>
       <div class="who"><em>${i + 1}</em>${avatarHtml(m, 'fr-av sm')}<b>${D.escapeHtml(m.name)}${m.uid === user?.uid ? ' (tu)' : ''}</b></div>
@@ -409,8 +409,8 @@ function render() {
       <button class="btn small" data-act="invite">↗ Invita</button>
     </div>
     ${sharing
-      ? `<button class="btn block gr-live" data-act="stop">📡 Ti vedono fino alle ${fmtClock(shareUntil())} · <u>Smetti</u></button>`
-      : `<button class="btn primary block" data-act="share">📡 Condividi la mia posizione (${SHARE_HOURS} ore)</button>`}
+      ? `<button class="btn block gr-live" data-act="stop">Ti vedono fino alle ${fmtClock(shareUntil())} · <u>Smetti</u></button>`
+      : `<button class="btn primary block" data-act="share">Condividi la mia posizione (${SHARE_HOURS} ore)</button>`}
     <p class="muted hint">Indipendente dalla registrazione: non serve registrare una traccia.${native ? ' Continua anche a schermo spento.' : ''}</p>
     ${liveCardHtml()}
     <ul class="gr-list">${list.map((m) => `<li data-uid="${m.uid}" class="${isSharing(m) ? '' : 'off'}">

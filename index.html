@@ -51,12 +51,12 @@
     <label><input type="checkbox" id="chkPistes" /> Piste da sci e impianti</label>
     <label><input type="checkbox" id="chkMtb" /> Percorsi MTB</label>
     <label><input type="checkbox" id="chkPoi" /> Rifugi, bivacchi e fontane</label>
-    <label><input type="checkbox" id="chkAva" /> ⚠️ Pericolo valanghe (zone colorate)</label>
-    <label><input type="checkbox" id="chkSnow" /> ❄️ Look invernale (neve)</label>
+    <label><input type="checkbox" id="chkAva" /> Pericolo valanghe (zone colorate)</label>
+    <label><input type="checkbox" id="chkSnow" /> Look invernale (neve)</label>
     <hr />
     <label><input type="checkbox" id="chk3d" checked /> Rilievo 3D</label>
     <hr />
-    <button id="btnWeatherHere" class="menu-link">⛅ Meteo e valanghe qui</button>
+    <button id="btnWeatherHere" class="menu-link">Meteo e valanghe qui</button>
     <button id="btnInfo" class="menu-link">ⓘ Info e crediti</button>
   </div>
 
@@ -65,7 +65,7 @@
   </button>
 
   <div id="navHud" class="nav-hud hidden">
-    <div class="nav-top"><span>🧭 <b id="navName"></b></span><button id="btnNavStop" class="nav-x" aria-label="Termina navigazione">✕</button></div>
+    <div class="nav-top"><span><b id="navName"></b></span><button id="btnNavStop" class="nav-x" aria-label="Termina navigazione">✕</button></div>
     <div class="nav-grid">
       <div><small>Mancano</small><b id="navRem"></b></div>
       <div><small>Salita</small><b id="navUp"></b></div>
@@ -97,30 +97,30 @@
       </div>
       <div id="gpsInfo" class="muted">GPS non attivo</div>
       <label class="auto-pause muted"><input type="checkbox" id="chkAutoPause" checked /> Pausa automatica quando sei fermo</label>
-      <div id="webNotice" class="web-notice hidden">📱 <b>Registra con lo schermo acceso</b> e l'app aperta: se blocchi il telefono o passi a un'altra app la registrazione si interrompe. Lo schermo resterà acceso da solo durante la registrazione.</div>
+      <div id="webNotice" class="web-notice hidden"><b>Registra con lo schermo acceso</b> e l'app aperta: se blocchi il telefono o passi a un'altra app la registrazione si interrompe. Lo schermo resterà acceso da solo durante la registrazione.</div>
       <div class="rec-buttons">
         <button id="btnStart" class="btn primary big">● Avvia registrazione</button>
         <button id="btnPause" class="btn big hidden">❚❚ Pausa</button>
         <button id="btnResume" class="btn primary big hidden">▶ Riprendi</button>
         <button id="btnStop" class="btn danger big hidden">■ Termina</button>
       </div>
-      <button id="btnLive" class="btn block live-btn">🛟 Segui la mia gita (link per casa)</button>
+      <button id="btnLive" class="btn block live-btn">Segui la mia gita (link per casa)</button>
     </div>
 
     <!-- ELENCO -->
     <div id="panel-list" class="panel hidden">
       <label class="btn primary block">
-        ⬆ Importa traccia (GPX, FIT, Garmin)
+        Importa traccia (GPX, FIT, Garmin)
         <input id="fileGpx" type="file" multiple accept=".gpx,.fit,.tcx,.zip,application/gpx+xml,application/vnd.ant.fit,application/zip,application/xml,text/xml,*/*" hidden />
       </label>
-      <button id="btnGarminHelp" type="button" class="btn ghost block import-help">⌚ Come prendere le tracce dal Garmin</button>
+      <button id="btnGarminHelp" type="button" class="btn ghost block import-help">Come prendere le tracce dal Garmin</button>
       <ul id="trackList" class="track-list"></ul>
     </div>
 
     <!-- NAVIGA: elenco percorsi -->
     <div id="panel-plan" class="panel hidden">
       <div class="search-box">
-        <input id="planSearch" type="search" placeholder="🔍 Cerca rifugio, cima, paese…" aria-label="Cerca un luogo" autocomplete="off" enterkeyhint="search" />
+        <input id="planSearch" type="search" placeholder="Cerca rifugio, cima, paese…" aria-label="Cerca un luogo" autocomplete="off" enterkeyhint="search" />
         <ul id="planResults" class="search-results hidden"></ul>
       </div>
       <div class="actions">
@@ -135,7 +135,7 @@
     <div id="panel-group" class="panel hidden">
       <div class="detail-head">
         <button id="btnGroupBack" class="icon-btn" aria-label="Indietro">‹</button>
-        <h2>👥 Amici in gita</h2>
+        <h2>Amici in gita</h2>
       </div>
       <div id="grBody"></div>
     </div>
@@ -154,7 +154,7 @@
         </div>
       </div>
       <div class="actions">
-        <label class="btn small" for="fileAvatar">📷 Cambia foto</label>
+        <label class="btn small" for="fileAvatar">Cambia foto</label>
         <button id="btnAvatarGoogle" class="btn small">Usa la foto di Google</button>
       </div>
       <div id="accSync" class="muted hint"></div>
@@ -171,14 +171,14 @@
         <h2 id="peTitle">Nuovo percorso</h2>
       </div>
       <div class="seg" id="peMode">
-        <button data-m="trail" data-p="hiking-mountain" class="active" title="A piedi sui sentieri">🥾 A piedi</button>
-        <button data-m="trail" data-p="mtb" title="Mountain bike">🚵 MTB</button>
-        <button data-m="trail" data-p="trekking" title="Bici su strade e ciclabili">🚲 Bici</button>
-        <button data-m="line" title="Linea retta">📏 Retta</button>
+        <button data-m="trail" data-p="hiking-mountain" class="active" title="A piedi sui sentieri">A piedi</button>
+        <button data-m="trail" data-p="mtb" title="Mountain bike">MTB</button>
+        <button data-m="trail" data-p="trekking" title="Bici su strade e ciclabili">Bici</button>
+        <button data-m="line" title="Linea retta">Retta</button>
       </div>
       <div class="search-box search-row">
-        <input id="peSearch" type="search" placeholder="🔍 Aggiungi tappa: rifugio, cima…" aria-label="Cerca un luogo da aggiungere" autocomplete="off" enterkeyhint="search" />
-        <button id="btnPeHere" class="btn small" aria-label="Aggiungi la mia posizione">📍 Qui</button>
+        <input id="peSearch" type="search" placeholder="Aggiungi tappa: rifugio, cima…" aria-label="Cerca un luogo da aggiungere" autocomplete="off" enterkeyhint="search" />
+        <button id="btnPeHere" class="btn small" aria-label="Aggiungi la mia posizione">Qui</button>
         <ul id="peResults" class="search-results hidden"></ul>
       </div>
       <div id="peHint" class="muted hint"></div>
@@ -206,7 +206,7 @@
       </div>
       <div class="stats-grid" id="rtStats"></div>
       <canvas id="rtProfile" class="profile"></canvas>
-      <button id="btnNavStart" class="btn primary block">🧭 Inizia navigazione</button>
+      <button id="btnNavStart" class="btn primary block">Inizia navigazione</button>
       <div class="actions four">
         <button id="btnRouteEdit" class="btn small">✎ Modifica</button>
         <button id="btnRouteOffline" class="btn small">⬇ Offline</button>
@@ -228,7 +228,7 @@
       </div>
       <div class="stats-grid" id="jTotals"></div>
       <div class="diary-actions">
-        <button id="btnStats" class="btn primary">📊 Statistiche</button>
+        <button id="btnStats" class="btn primary">Statistiche</button>
         <button id="btnAddEntry" class="btn">＋ Aggiungi</button>
         <button id="btnCsv" class="btn" aria-label="Esporta CSV">⬇ CSV</button>
       </div>
@@ -259,14 +259,14 @@
       <canvas id="dProfile" class="profile"></canvas>
       <div id="dPhotos" class="photo-strip"></div>
       <input id="filePhotos" type="file" accept="image/*" multiple hidden />
-      <button id="btnTripPhotos" class="btn small block tp-btn">📷 Foto di questa uscita</button>
+      <button id="btnTripPhotos" class="btn small block tp-btn">Foto di questa uscita</button>
       <div class="actions">
         <button id="btnPlay" class="btn primary">▶ Anteprima 3D</button>
-        <button id="btnVideo" class="btn primary">🎬 Crea video</button>
+        <button id="btnVideo" class="btn primary">Crea video</button>
       </div>
       <div class="actions four">
-        <button id="btnTrim" class="btn small">✂ Modifica</button>
-        <button id="btnFollow" class="btn small">🧭 Segui</button>
+        <button id="btnTrim" class="btn small">Modifica</button>
+        <button id="btnFollow" class="btn small">Segui</button>
         <button id="btnGpx" class="btn small">⬇ GPX</button>
         <button id="btnDelete" class="btn small danger">🗑</button>
       </div>
@@ -284,7 +284,7 @@
       <label class="range-row"><span>Fine <b id="tEndInfo"></b></span><input id="tEnd" type="range" min="0" value="0" /></label>
       <div id="tSummary" class="trim-summary"></div>
       <div class="actions">
-        <button id="btnTrimSuggest" class="btn small">✨ Trova soste</button>
+        <button id="btnTrimSuggest" class="btn small">Trova soste</button>
         <button id="btnTrimRestore" class="btn small hidden">↺ Ripristina originale</button>
       </div>
       <div class="actions">
@@ -332,7 +332,7 @@
   <div id="render" class="hidden">
     <div id="stage"></div>
     <div class="render-bar">
-      <div class="render-title">🎬 Creo il video 3D</div>
+      <div class="render-title">Creo il video 3D</div>
       <div class="progress"><div id="renderFill"></div></div>
       <div id="renderMsg">Preparo…</div>
       <button id="btnCancelRender" class="btn">Annulla</button>
@@ -347,9 +347,9 @@
     <div class="pv-bottom">
       <div id="pvInfo"></div>
       <div class="pv-actions">
-        <button id="pvPlace" class="btn small">📍 Posiziona</button>
+        <button id="pvPlace" class="btn small">Posiziona</button>
         <button id="pvShare" class="btn small">↗ Condividi</button>
-        <button id="pvDelete" class="btn small danger">🗑 Togli</button>
+        <button id="pvDelete" class="btn small danger">Togli</button>
       </div>
     </div>
   </div>

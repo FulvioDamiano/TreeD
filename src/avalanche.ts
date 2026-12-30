@@ -221,16 +221,16 @@ const badge = (l: number) => `<span class="ava-lvl l${l}" style="background:${LE
 export function avalancheHtml(a: AvaInfo, compact: boolean): string {
   const link = (txt: string, u = a.url) => `<a href="${u}" target="_blank" rel="noopener">${txt}</a>`;
   if (a.status === 'outside') {
-    return `<div class="ava"><div class="ava-head">🏔 Valanghe</div><div class="muted">Zona fuori da Euregio e AINEVA alpine: ${link('bollettini AINEVA', AINEVA_URL)} · ${link('altri paesi (EAWS)', EAWS_URL)}</div></div>`;
+    return `<div class="ava"><div class="ava-head">Valanghe</div><div class="muted">Zona fuori da Euregio e AINEVA alpine: ${link('bollettini AINEVA', AINEVA_URL)} · ${link('altri paesi (EAWS)', EAWS_URL)}</div></div>`;
   }
   if (a.status !== 'ok') {
     const why = a.status === 'missing' ? `Bollettino del ${a.date?.split('-').reverse().join('/')} non ancora pubblicato (esce verso le 17 del giorno prima).` : 'Bollettino non raggiungibile.';
-    return `<div class="ava"><div class="ava-head">🏔 Valanghe</div><div class="muted">${why} ${link('Apri il bollettino')}</div></div>`;
+    return `<div class="ava"><div class="ava-head">Valanghe</div><div class="muted">${why} ${link('Apri il bollettino')}</div></div>`;
   }
   const rows = a.ratings!.map((r) => `<div class="ava-row">${badge(r.level)}<b>${LEVEL_NAME[r.level] ?? 'n.d.'}</b><span>${r.where}${r.when ? ` · ${r.when}` : ''}</span></div>`).join('');
   const day = a.date!.split('-').reverse().slice(0, 2).join('/');
   return `<div class="ava">
-    <div class="ava-head">🏔 Valanghe ${badge(a.max!)} <span class="ava-zone">${esc(a.regionName ?? a.regionId!)} · ${day}</span></div>
+    <div class="ava-head">Valanghe ${badge(a.max!)} <span class="ava-zone">${esc(a.regionName ?? a.regionId!)} · ${day}</span></div>
     ${rows}
     ${a.problems!.length ? `<div class="ava-prob">${a.problems!.map((p) => `<span>${esc(p)}</span>`).join('')}</div>` : ''}
     ${!compact && a.highlights ? `<p class="ava-hl">${esc(a.highlights)}</p>` : ''}

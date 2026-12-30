@@ -245,7 +245,7 @@ function openViewer(i: number) {
   if (p.time != null) bits.push(new Date(p.time).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }));
   const a = along(p);
   if (isFinite(a)) bits.push(`a ${fmtDist(a)} dalla partenza`);
-  if (p.lat == null) bits.push('⚠️ senza posizione: tocca “Posiziona”');
+  if (p.lat == null) bits.push('senza posizione: tocca “Posiziona”');
   else if (p.how === 'time') bits.push('posizione dall\'ora di scatto');
   $('pvInfo').textContent = bits.join(' · ');
   $('pvPrev').classList.toggle('hidden', cur.photos.length < 2);
@@ -271,7 +271,7 @@ export async function importPhotos(trackId: string, points: TrackPoint[], files:
     const lines = [
       r.gps ? `${r.gps} ${r.gps === 1 ? 'posizionata' : 'posizionate'} con il GPS della foto` : '',
       r.time ? `${r.time} ${r.time === 1 ? 'posizionata' : 'posizionate'} con l'ora di scatto` : '',
-      r.none ? `<b>${r.none} senza posizione</b>: ${r.none === 1 ? 'aprila' : 'aprile'} e tocca “📍 Posiziona” (o ${r.none === 1 ? 'toglila' : 'toglile'} se non c'entra${r.none === 1 ? '' : 'no'})` : '',
+      r.none ? `<b>${r.none} senza posizione</b>: ${r.none === 1 ? 'aprila' : 'aprile'} e tocca “Posiziona” (o ${r.none === 1 ? 'toglila' : 'toglile'} se non c'entra${r.none === 1 ? '' : 'no'})` : '',
       r.failed ? `${r.failed} non ${r.failed === 1 ? 'letta' : 'lette'} (formato non supportato)` : '',
     ].filter(Boolean);
     if (r.none || r.failed) await D.dialog(`<h3>Foto aggiunte</h3><p>${lines.join('<br>')}</p>`, [{ id: 'ok', label: 'OK', cls: 'primary' }]);

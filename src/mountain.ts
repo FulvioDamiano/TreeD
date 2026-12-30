@@ -49,7 +49,7 @@ export function initMountain(D: Deps) {
     try { html = await centerWeatherHtml(p); } catch {
       html = `<p>${navigator.onLine ? 'Meteo non disponibile al momento.' : 'Meteo non disponibile offline.'}</p>`;
     }
-    D.dialog(`<h3>⛅ Meteo al centro della mappa</h3>${html}`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }]);
+    D.dialog(`<h3>Meteo al centro della mappa</h3>${html}`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }]);
   });
 }
 
@@ -107,7 +107,7 @@ function initDangerLayer(D: Deps) {
         if (isPlanning() || !chk.checked) return;
         const { avalancheAt, avalancheHtml } = await import('./avalanche');
         const a = await avalancheAt({ lat: e.lngLat.lat, lon: e.lngLat.lng });
-        D.dialog(`<h3>🏔 Pericolo valanghe</h3>${avalancheHtml(a, false)}`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }]);
+        D.dialog(`<h3>Pericolo valanghe</h3>${avalancheHtml(a, false)}`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }]);
       });
     }
     show(chk.checked);
