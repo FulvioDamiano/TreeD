@@ -2,14 +2,22 @@ TreeD – registra le tue escursioni e rivedile in un video 3D
 =============================================================
 
 Cosa fa
-- Registra il percorso con il GPS (oppure importi un file GPX).
+- Registra il percorso con il GPS, con pausa automatica quando ti fermi
+  (oppure importi una traccia: GPX, FIT, TCX, anche dall'orologio Garmin;
+  basta "Apri con… → TreeD" o il tasto "⬆ Importa traccia").
 - Ti mostra il giro in 3D sul terreno vero e crea un video da condividere.
 - Naviga: cerchi la meta per nome ("rifugio …", "cima …") o tocchi la mappa;
   l'itinerario segue i sentieri. Le tappe si spostano trascinandole.
+  Giri ad anello: scegli "⟲ Anello" e l'app trova da sola un giro che torna
+  al punto di partenza (con "Variante" ne propone un altro).
   In cammino l'app ti avvisa se esci dal percorso e mostra km e dislivello
   che mancano e l'orario di arrivo.
 - Foto: aggiungi le foto della gita, finiscono da sole nel punto giusto
   della traccia (in base all'ora di scatto) e compaiono nel video 3D.
+  Con "📷 Foto di questa uscita" l'app ti propone le foto del telefono scattate
+  durante la traccia e scegli quali aggiungere (comodo per le tracce Garmin).
+- Video 3D: scegli formato, durata e musica e premi "Crea video"; poi
+  "Condividi" o "Salva". Le altre opzioni sono in "Altre opzioni".
 - Amici in gita (👥 in alto): chi crea il gruppo manda il codice agli altri;
   chi preme "Condividi la mia posizione" compare sulla mappa degli altri per 8 ore
   (o finché non smette). Nome e foto si cambiano toccando il proprio avatar in alto.
@@ -17,7 +25,16 @@ Cosa fa
   Sci: conta discese, dislivello sciato e velocità massima; gli impianti di risalita
   vengono riconosciuti da soli e nel video passano veloci, con la pista colorata
   in base alla velocità.
-- Menu "Mappa": piste da sci e impianti, percorsi MTB e "❄️ Look invernale" (neve sui monti).
+  Classifica sci tra gli amici del gruppo.
+- 🏆 Sfide con gli amici (nel pannello Amici): classifica, obiettivo di squadra
+  o obiettivo personale su km, dislivello, uscite o ore, per il periodo che
+  scegli. Si entra con un codice e contano le uscite salvate in TreeD.
+- 🛟 Segui la mia gita (pannello Amici): mandi un link a chi resta a casa, che vede dove sei
+  dal browser senza installare nulla.
+- Menu "Mappa": piste da sci e impianti, percorsi MTB, rifugi, "⚠️ Pericolo valanghe"
+  (zone colorate dal bollettino del giorno; in Piemonte il link porta ad ARPA Piemonte),
+  meteo e tramonto, "❄️ Look invernale" (neve sui monti).
+- Tema chiaro o scuro automatico, come il telefono.
 - Mappe offline: scarichi prima la zona e in montagna la vedi anche senza campo.
 - Diario delle uscite con statistiche.
 - Accesso con Google (facoltativo) per ritrovare i dati su altri telefoni.

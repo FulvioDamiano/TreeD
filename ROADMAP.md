@@ -1,8 +1,9 @@
 # TreeD – Roadmap
 
-Stato all'8 dicembre 2026 (v0.5.0): registrazione GPS in background, GPX, anteprima 3D e video,
+Stato al 30 dicembre 2026 (v0.6.0): registrazione GPS in background con pausa automatica, import GPX/FIT/TCX (Garmin, "Apri con"),
 diario con statistiche, modifica traccia, account Google con sincronizzazione, mappe offline,
 **navigatore** (pianificazione sui sentieri, ricerca luoghi, avviso fuori percorso), **foto sulla traccia**, **amici in gita** (posizione condivisa in gruppo), profilo con foto, web app per iPhone.
+v0.6.0: **attività** trekking/sci/bici, **anelli automatici**, **foto della galleria** proposte per orario, rifugi, meteo/tramonto, **pericolo valanghe** (zone colorate), **Segui la mia gita**, classifica sci, **Sfide con gli amici**, video semplificato con musica, tema chiaro/scuro automatico, nuova icona.
 - Compilare e installare per prova: `powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1`
 - Preparare la cartella da condividere (APK + web app + istruzioni): `powershell -ExecutionPolicy Bypass -File scripts\package.ps1` → `condividi\`
 - Pubblicare la web app: `npx firebase-tools deploy --only hosting` → https://treed-b89bc.web.app
