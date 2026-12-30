@@ -296,7 +296,7 @@ function drawChart(list: JournalEntry[]) {
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (let v = 0; v <= top_ + 1e-9; v += step) {
-    ctx.strokeStyle = v === 0 ? '#3b5566' : '#1f3442';
+    ctx.strokeStyle = v === 0 ? (css.getPropertyValue('--chart-axis').trim() || '#3b5566') : (css.getPropertyValue('--chart-grid').trim() || '#1f3442');
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(left, Math.round(Y(v)) + 0.5); ctx.lineTo(W - right, Math.round(Y(v)) + 0.5); ctx.stroke();
     ctx.fillStyle = muted;
@@ -307,7 +307,7 @@ function drawChart(list: JournalEntry[]) {
   const slot = pw / data.length;
   const bw = Math.max(2, Math.min(28, slot - 2));
   bars = data.map((d, i) => ({ x: left + i * slot + (slot - bw) / 2, w: bw, label: d.label, value: d.value }));
-  ctx.fillStyle = '#0ea5e9';
+  ctx.fillStyle = css.getPropertyValue('--accent').trim() || '#0ea5e9';
   for (const b of bars) {
     if (b.value <= 0) continue;
     const y = Y(b.value), h = top + ph - y;

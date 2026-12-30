@@ -20,7 +20,7 @@ import { askVideoOptions } from './videoDialog';
 import { ACT, ACTIVITIES, actOf, guessActivity, kmh, liftRanges, statsFor, type Activity } from './activity';
 import { drawOverlay, type OverlayData } from './overlay';
 import { drawTrackProfile } from './profileChart';
-import { safeName, saveAndShare } from './files';
+import { safeName, saveAndShare, saveFile } from './files';
 import { hasPermission, lastKnown, locate, quickFix, remember } from './locate';
 import { initDiary, onTrackDeleted, onTrackEdited, onTrackRenamed, onTrackSaved, refreshDiary } from './diaryUI';
 import { accountAvailable, onUser, signInWithGoogle, signOut } from './account';
@@ -696,20 +696,19 @@ $('btnVideo').addEventListener('click', async () => {
   const fill = $('renderFill'), msg = $('renderMsg');
   const handle = renderVideo($('stage'), current.points, prep, { ...overlayData(), title: ch.title, showStats: ch.stats, photos: vp }, prefs,
     { orientation, fps: 30, speed, holds: vp.map((p) => p.progress), music: ch.music },
-    (f, m) => { fill.style.width = `${(f * 100).toFixed(1)}%`; msg.textContent = m; });
+    (f, m) => { fill.style.width = `${(f * 100).toFixed(1)}%`; msg.textContent = f > 0 ? `${Math.floor(f * 100)}% · ${m}` : m; });
   const cancelBtn = $('btnCancelRender');
   const onCancel = () => { handle.cancel(); msg.textContent = 'Annullo…'; };
   cancelBtn.addEventListener('click', onCancel);
   try {
     const { blob, ext, musicError } = await handle.promise;
-    msg.textContent = 'Salvo il video…';
     if (musicError) toast(`Video creato senza musica: ${musicError}`, 6000);
-    if (!Capacitor.isNativePlatform()) {
-      // nel browser il menu Condividi richiede un tocco recente: chiedilo ora
-      $('render').classList.add('hidden');
-      await dialog('<h3>Video pronto 🎬</h3><p>Tocca il pulsante e scegli “Salva video” per metterlo nelle Foto, oppure condividilo.</p>', [{ id: 'ok', label: 'Salva / Condividi', cls: 'primary' }]);
-    }
-    const where = await saveAndShare(`${safeName(meta.name)}_3D.${ext}`, blob, meta.name);
+    $('render').classList.add('hidden');
+    // solo due scelte; il tocco sul pulsante serve anche al menu Condividi del browser
+    const r = await dialog('<h3>Video pronto 🎬</h3><p>Condividilo (WhatsApp, Foto → “Salva video”…) oppure salvalo sul telefono.</p>',
+      [{ id: 'save', label: '⬇ Salva' }, { id: 'share', label: '↗ Condividi', cls: 'primary' }]);
+    const file = `${safeName(meta.name)}_3D.${ext}`;
+    const where = r.id === 'save' ? await saveFile(file, blob) : await saveAndShare(file, blob, meta.name);
     toast(where || 'Video creato', 5000);
   } catch (e: any) {
     if (e?.message !== 'cancelled') {
@@ -815,7 +814,7 @@ function paintAccountPanel() {
   const s = getSyncStatus();
   const last = s.last ? new Date(s.last).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai';
   $('accSync').innerHTML = `Percorsi, diario e itinerari si sincronizzano con l'account (le foto restano sul telefono).<br>Ultima sincronizzazione: ${last}` +
-    (s.state === 'error' ? `<br><span style="color:#ff8a8d">Errore: ${escapeHtml(s.error ?? '')}</span>` : '');
+    (s.state === 'error' ? `<br><span style="color:var(--danger-text, #ff8a8d)">Errore: ${escapeHtml(s.error ?? '')}</span>` : '');
 }
 
 (() => {
@@ -831,7 +830,7 @@ function paintAccountPanel() {
   initSync();
   const paint = () => {
     const p = accUser ? getProfile(accUser) : null;
-    icon.innerHTML = p?.photo ? `<img src="${escapeHtml(p.photo)}" alt="" referrerpolicy="no-referrer" />` : p ? escapeHtml(initials(p.name)) : '👤';
+    icon.innerHTML = p?.photo ? `<img src="${escapeHtml(p.photo)}" alt="" referrerpolicy="no-referrer" />` : p ? escapeHtml(initials(p.name)) : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 3.9-6.5 8-6.5s7.2 2.3 8 6.5"/></svg>';
     const s = getSyncStatus();
     dot.className = `sync-dot ${s.state === 'syncing' ? 'syncing' : s.state === 'error' ? 'error' : ''}`;
     dot.classList.toggle('hidden', !accUser);
