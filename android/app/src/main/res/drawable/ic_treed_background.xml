@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sfondo icona: sfumatura dal blu (cielo) al verde (bosco) -->
+<!-- Sfondo icona - GENERATO da scripts/make-icons.mjs (variante A): non modificare a mano -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
@@ -7,7 +7,7 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear"
-                android:startX="0" android:startY="0" android:endX="0" android:endY="108"
+                android:startX="0" android:startY="0" android:endX="108" android:endY="108"
                 android:startColor="#0EA5E9" android:endColor="#15803D" />
         </aapt:attr>
     </path>
