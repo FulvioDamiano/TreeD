@@ -29,6 +29,7 @@ import { deleteArea, downloadArea, estimate, listAreas, saveArea, type Area, typ
 import type { User } from 'firebase/auth';
 import { avatarFromFile, getProfile, initials, loadProfile, onProfile, saveProfile } from './profile';
 import { feed as groupFeed, groupOpened, initGroups } from './groupUI';
+import { initChallenges } from './challenges';
 import { hideTrackPhotos, initPhotos, photosForFlyover, showTrackPhotos } from './photos';
 import { initTripPhotos, offerTripPhotos, updateTripPhotosButton } from './tripPhotos';
 import { deletePhotosOf, listPhotos } from './db';
@@ -909,6 +910,8 @@ initGroups({
   isOpen: () => !$('panel-group').classList.contains('hidden'),
   recPoints: () => (recorder.state === 'idle' ? [] : recorder.points),
 });
+// sfide tra amici (ingresso nel pannello Amici)
+initChallenges({ dialog, toast, busy, escapeHtml, signIn: doSignIn });
 
 // versione web (iPhone): avviso di registrare a schermo acceso
 if (!Capacitor.isNativePlatform()) $('webNotice').classList.remove('hidden');
