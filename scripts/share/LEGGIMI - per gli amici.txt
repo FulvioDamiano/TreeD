@@ -31,7 +31,7 @@ Cosa fa
   scegli. Si entra con un codice e contano le uscite salvate in TreeD.
 - 🛟 Segui la mia gita (pannello Amici): mandi un link a chi resta a casa, che vede dove sei
   dal browser senza installare nulla.
-- Menu "Mappa": piste da sci e impianti, percorsi MTB, rifugi, "⚠️ Pericolo valanghe"
+- Menu "Mappa": piste da sci e impianti, percorsi MTB, rifugi e cime, fontane, "⚠️ Pericolo valanghe"
   (zone colorate dal bollettino del giorno; in Piemonte il link porta ad ARPA Piemonte),
   meteo e tramonto, "❄️ Look invernale" (neve sui monti).
 - Tema chiaro o scuro automatico, come il telefono.
