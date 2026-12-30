@@ -22,7 +22,7 @@ import { safeName, saveAndShare } from './files';
 import { hasPermission, lastKnown, locate, quickFix, remember } from './locate';
 import { initDiary, onTrackDeleted, onTrackEdited, onTrackRenamed, onTrackSaved, refreshDiary } from './diaryUI';
 import { accountAvailable, onUser, signInWithGoogle, signOut } from './account';
-import { getSyncStatus, initSync, onSyncStatus, syncNow } from './sync';
+import { getSyncStatus, initSync, onSyncStatus, setAccountSwitchHandler, syncNow } from './sync';
 import { deleteArea, downloadArea, estimate, listAreas, saveArea, type Area, type DownloadHandle } from './offline';
 import type { User } from 'firebase/auth';
 import { avatarFromFile, getProfile, initials, loadProfile, onProfile, saveProfile } from './profile';
@@ -71,7 +71,14 @@ function busy(msg: string | null) {
   $('busy').classList.toggle('hidden', msg == null);
   $('busyMsg').textContent = msg ?? '';
 }
+/** Finestre in coda: una seconda richiesta aspetta che la prima sia chiusa (prima la sostituiva, bloccandola). */
+let dialogQueue: Promise<unknown> = Promise.resolve();
 function dialog(html: string, buttons: { id: string; label: string; cls?: string }[]): Promise<{ id: string; box: HTMLElement }> {
+  const p = dialogQueue.then(() => showDialog(html, buttons));
+  dialogQueue = p.catch(() => {});
+  return p;
+}
+function showDialog(html: string, buttons: { id: string; label: string; cls?: string }[]): Promise<{ id: string; box: HTMLElement }> {
   const d = $('dialog');
   const box = d.querySelector('.dialog-box') as HTMLElement;
   box.innerHTML = html + `<div class="dialog-buttons">${buttons.map((b) => `<button class="btn ${b.cls ?? ''}" data-id="${b.id}">${b.label}</button>`).join('')}</div>`;
@@ -812,6 +819,13 @@ function paintAccountPanel() {
 (() => {
   const btn = $('btnAccount'), icon = $('accIcon'), dot = $('accDot');
   if (!accountAvailable()) { btn.classList.add('hidden'); $('btnGroup').classList.add('hidden'); return; }
+  setAccountSwitchHandler(async () => {
+    const r = await dialog(`<h3>Account diverso</h3><p>Sul telefono ci sono tracce e diario salvati con un altro account Google.</p>
+      <p><b>Unisci</b>: li copia anche in questo account.<br><b>Togli dal telefono</b>: restano solo nel cloud dell'altro account.</p>`, [
+      { id: 'cancel', label: 'Annulla' }, { id: 'wipe', label: 'Togli dal telefono', cls: 'danger' }, { id: 'merge', label: 'Unisci', cls: 'primary' },
+    ]);
+    return r.id as 'merge' | 'wipe' | 'cancel';
+  });
   initSync();
   const paint = () => {
     const p = accUser ? getProfile(accUser) : null;

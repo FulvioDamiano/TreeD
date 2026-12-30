@@ -52,6 +52,9 @@ let user: User | null = null;
 let group: { code: string; name: string } | null = null;
 let members = new Map<string, Member>();
 let unsub: (() => void) | null = null;
+/** Foto profilo dei membri, in documenti separati dalle posizioni: così ogni aggiornamento
+ *  di posizione non riscarica anche la foto (prima: decine di MB all'ora con il gruppo attivo). */
+let photos = new Map<string, string | null>();
 const markers = new Map<string, { m: Marker; el: HTMLElement; key: string }>();
 
 // ---------------- stato salvato sul telefono ----------------
@@ -87,7 +90,8 @@ async function joinGroup(raw: string) {
   const g = await getDoc(doc(db, 'groups', code));
   if (!g.exists()) throw new Error('Nessun gruppo con questo codice');
   const p = getProfile(user);
-  await setDoc(doc(db, 'groups', code, 'members', user.uid), { name: p.name, photo: p.photo, sharing: false, until: 0, joined: Date.now() }, { merge: true });
+  await setDoc(doc(db, 'groups', code, 'members', user.uid), { name: p.name, photo: deleteField(), sharing: false, until: 0, joined: Date.now() }, { merge: true });
+  await setDoc(doc(db, 'groups', code, 'photos', user.uid), { photo: p.photo ?? null }).catch((e) => console.warn('foto gruppo', e));
   group = { code, name: String(g.data().name ?? 'Gruppo') };
   save({ ...group, uid: user.uid });
   listen();
@@ -96,7 +100,10 @@ async function joinGroup(raw: string) {
 async function leaveGroup() {
   const db = firestore();
   await stopSharing(true);
-  if (db && user && group) await deleteDoc(doc(db, 'groups', group.code, 'members', user.uid)).catch(() => {});
+  if (db && user && group) {
+    await deleteDoc(doc(db, 'groups', group.code, 'members', user.uid)).catch(() => {});
+    await deleteDoc(doc(db, 'groups', group.code, 'photos', user.uid)).catch(() => {});
+  }
   disconnect();
   group = null;
   save(null);
@@ -107,14 +114,26 @@ function listen() {
   const db = firestore();
   if (!db || !group) return;
   unsub?.();
-  unsub = onSnapshot(collection(db, 'groups', group.code, 'members'), (snap) => {
-    members = new Map(snap.docs.map((d) => [d.id, { uid: d.id, ...(d.data() as Omit<Member, 'uid'>) }]));
-    paintMarkers();
-    render();
-  }, (e) => {
+  const onErr = (e: any) => {
     console.warn('gruppo', e);
     D.toast(e.code === 'permission-denied' ? 'Gruppo non accessibile: le regole del database vanno aggiornate (vedi “PER TE”)' : `Gruppo: ${e.message}`, 6000);
-  });
+  };
+  const u1 = onSnapshot(collection(db, 'groups', group.code, 'members'), (snap) => {
+    members = new Map(snap.docs.map((d) => {
+      const m = { uid: d.id, ...(d.data() as Omit<Member, 'uid'>) };
+      // le versioni vecchie dell'app tengono la foto nella scheda del membro
+      return [d.id, { ...m, photo: photos.get(d.id) ?? m.photo ?? null }];
+    }));
+    paintMarkers();
+    render();
+  }, onErr);
+  const u2 = onSnapshot(collection(db, 'groups', group.code, 'photos'), (snap) => {
+    photos = new Map(snap.docs.map((d) => [d.id, (d.data().photo as string | null) ?? null]));
+    for (const [uid, m] of members) if (photos.has(uid)) members.set(uid, { ...m, photo: photos.get(uid) ?? null });
+    paintMarkers();
+    render();
+  }, (e) => console.warn('foto gruppo', e));
+  unsub = () => { u1(); u2(); };
   render();
 }
 
@@ -122,6 +141,7 @@ function disconnect() {
   unsub?.();
   unsub = null;
   members.clear();
+  photos.clear();
   markers.forEach((x) => x.m.remove());
   markers.clear();
   paintChip();
@@ -397,7 +417,10 @@ export function initGroups(deps: Deps) {
   // il proprio nome/foto aggiornati anche nel gruppo
   onProfile((p) => {
     const db = firestore(), u = currentUser();
-    if (db && u && group) setDoc(doc(db, 'groups', group.code, 'members', u.uid), { name: p.name, photo: p.photo }, { merge: true }).catch(() => {});
+    if (db && u && group) {
+      setDoc(doc(db, 'groups', group.code, 'members', u.uid), { name: p.name }, { merge: true }).catch(() => {});
+      setDoc(doc(db, 'groups', group.code, 'photos', u.uid), { photo: p.photo ?? null }).catch(() => {});
+    }
   });
 
   // "x min fa" e pallini grigi si aggiornano col tempo

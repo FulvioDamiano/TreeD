@@ -18,15 +18,38 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 60;
       allow update, delete: if request.auth != null && resource.data.owner == request.auth.uid;
 
+      function isMember() {
+        return exists(/databases/$(database)/documents/groups/$(code)/members/$(request.auth.uid));
+      }
+      // foto ammesse: immagine incorporata (JPEG/PNG/WebP) o foto dell'account Google
+      function okPhoto(p) {
+        return p == null || (p is string && p.size() < 200000
+          && (p.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') || p.matches('^https://lh3[.]googleusercontent[.]com/.*')));
+      }
+
+      // scheda del membro: nome, stato di condivisione e ultima posizione (niente foto: vedi photos)
       match /members/{uid} {
-        allow read: if request.auth != null
-          && exists(/databases/$(database)/documents/groups/$(code)/members/$(request.auth.uid));
+        allow read: if request.auth != null && isMember();
         allow create, update: if request.auth != null && request.auth.uid == uid
           && exists(/databases/$(database)/documents/groups/$(code))
+          && request.resource.data.keys().hasOnly(['name', 'photo', 'sharing', 'until', 'joined', 'lat', 'lon', 'acc', 't'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 40
-          && (!('photo' in request.resource.data) || request.resource.data.photo == null
-              || (request.resource.data.photo is string && request.resource.data.photo.size() < 200000))
-          && (!('until' in request.resource.data) || request.resource.data.until <= request.time.toMillis() + 8 * 3600 * 1000 + 600000);
+          && (!('photo' in request.resource.data) || okPhoto(request.resource.data.photo))
+          && (!('sharing' in request.resource.data) || request.resource.data.sharing is bool)
+          && (!('until' in request.resource.data) || (request.resource.data.until is number
+              && request.resource.data.until <= request.time.toMillis() + 8 * 3600 * 1000 + 600000))
+          && (!('lat' in request.resource.data) || (request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90))
+          && (!('lon' in request.resource.data) || (request.resource.data.lon is number && request.resource.data.lon >= -180 && request.resource.data.lon <= 180))
+          && (!('acc' in request.resource.data) || request.resource.data.acc is number)
+          && (!('t' in request.resource.data) || request.resource.data.t is number);
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+
+      // foto profilo, separate dalle posizioni (cambiano di rado: non si riscaricano a ogni movimento)
+      match /photos/{uid} {
+        allow read: if request.auth != null && isMember();
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['photo']) && okPhoto(request.resource.data.photo);
         allow delete: if request.auth != null && request.auth.uid == uid;
       }
     }

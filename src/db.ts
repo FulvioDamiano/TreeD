@@ -61,10 +61,15 @@ export async function saveTrack(meta: TrackMeta, points: TrackPoint[], fromSync 
   if (!fromSync) changed();
 }
 
+/** Cancella una traccia con tutto ciò che le appartiene (foto, copia originale prima del taglio). */
 export async function deleteTrack(id: string, fromSync = false): Promise<void> {
-  const t = await tx(['meta', 'points'], 'readwrite');
+  const t = await tx(['meta', 'points', 'photos', 'state'], 'readwrite');
   t.objectStore('meta').delete(id);
   t.objectStore('points').delete(id);
+  t.objectStore('state').delete(`orig:${id}`);
+  const photos = t.objectStore('photos');
+  const keys = await wrap(photos.index('track').getAllKeys(id));
+  for (const k of keys) photos.delete(k);
   await new Promise<void>((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
   if (!fromSync) { await addTombstone('tracks', id); changed(); }
 }
@@ -163,6 +168,17 @@ async function addTombstone(kind: keyof Tombstones, id: string) {
   const t = await getTombstones();
   t[kind][id] = Date.now();
   await setState('tombstones', t);
+}
+
+/** Rimuove dal telefono tracce, diario, percorsi e foto (cambio di account). La registrazione in corso resta. */
+export async function clearLocalData(): Promise<void> {
+  const t = await tx(['meta', 'points', 'journal', 'routes', 'photos', 'state'], 'readwrite');
+  for (const s of ['meta', 'points', 'journal', 'routes', 'photos']) t.objectStore(s).clear();
+  const st = t.objectStore('state');
+  const keys = await wrap(st.getAllKeys());
+  for (const k of keys) if (typeof k === 'string' && (k.startsWith('orig:') || k.startsWith('sync') || k === 'tombstones' || k === 'lastSync')) st.delete(k);
+  await new Promise<void>((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+  changed();
 }
 
 /** Notifica una modifica locale (la sincronizzazione la intercetta). */
