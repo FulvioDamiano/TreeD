@@ -1,0 +1,62 @@
+TreeD – registra le tue escursioni e rivedile in un video 3D
+=============================================================
+
+Cosa fa
+- Registra il percorso con il GPS (oppure importi un file GPX).
+- Ti mostra il giro in 3D sul terreno vero e crea un video da condividere.
+- Naviga: cerchi la meta per nome ("rifugio …", "cima …") o tocchi la mappa;
+  l'itinerario segue i sentieri. Le tappe si spostano trascinandole.
+  In cammino l'app ti avvisa se esci dal percorso e mostra km e dislivello
+  che mancano e l'orario di arrivo.
+- Foto: aggiungi le foto della gita, finiscono da sole nel punto giusto
+  della traccia (in base all'ora di scatto) e compaiono nel video 3D.
+- Amici in gita (👥 in alto): chi crea il gruppo manda il codice agli altri;
+  chi preme "Condividi la mia posizione" compare sulla mappa degli altri per 8 ore
+  (o finché non smette). Nome e foto si cambiano toccando il proprio avatar in alto.
+- Attività: ogni traccia è 🥾 Trekking, ⛷️ Sci o 🚴 Bici (l'app la indovina, puoi cambiarla).
+  Sci: conta discese, dislivello sciato e velocità massima; gli impianti di risalita
+  vengono riconosciuti da soli e nel video passano veloci, con la pista colorata
+  in base alla velocità.
+- Menu "Mappa": piste da sci e impianti, percorsi MTB e "❄️ Look invernale" (neve sui monti).
+- Mappe offline: scarichi prima la zona e in montagna la vedi anche senza campo.
+- Diario delle uscite con statistiche.
+- Accesso con Google (facoltativo) per ritrovare i dati su altri telefoni.
+
+
+ANDROID
+-------
+1. Apri il file TreeD-x.y.z.apk che ti ho mandato (da WhatsApp, Telegram, Drive…).
+2. Il telefono chiede di consentire l'installazione da questa fonte:
+   tocca "Impostazioni", attiva "Consenti da questa fonte", torna indietro e premi "Installa".
+   (Su Xiaomi può comparire un ulteriore avviso: conferma.)
+3. Se Play Protect dice "App non verificata": tocca "Altri dettagli" e poi "Installa comunque".
+   È normale: l'app non è sul Play Store.
+4. Al primo avvio concedi la posizione "Sempre" (o "Solo mentre usi l'app") e le notifiche:
+   servono per registrare anche a schermo spento.
+
+Consiglio: in Impostazioni → App → TreeD → Batteria scegli "Nessuna restrizione",
+altrimenti alcuni telefoni fermano il GPS durante le uscite lunghe.
+
+
+IPHONE
+------
+Su iPhone TreeD è una "web app": si usa da Safari e si aggiunge alla schermata Home.
+1. Apri in Safari il link che ti ho mandato.
+2. Tocca il pulsante Condividi (il quadrato con la freccia in su).
+3. Scegli "Aggiungi alla schermata Home" e conferma.
+4. Apri TreeD dall'icona sulla Home e consenti la posizione.
+
+IMPORTANTE su iPhone: registra e naviga con lo SCHERMO ACCESO e l'app aperta.
+Se blocchi il telefono o passi a un'altra app la registrazione si ferma
+(l'app tiene lo schermo acceso da sola mentre registri o navighi).
+
+
+IN MONTAGNA
+-----------
+- Prima di partire: scheda "Offline" → "Scarica la zona visibile",
+  oppure nella scheda "Naviga" apri il percorso e premi "⬇ Offline".
+- Senza campo l'app passa da sola alla mappa "Escursionistica" (quella scaricata).
+  Il satellite funziona solo con la rete.
+- Amici in gita: senza campo la posizione non parte; sulla mappa vedi l'ultima posizione
+  nota (il pallino diventa grigio dopo 10 minuti senza aggiornamenti).
+- Porta comunque una mappa di carta e una batteria esterna: il GPS consuma.

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TreeD</string>
+    <string name="title_activity_main">TreeD</string>
+    <string name="package_name">com.treed.app</string>
+    <string name="custom_url_scheme">com.treed.app</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Registrazione percorso</string>
+</resources>

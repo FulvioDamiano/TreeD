@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Traccia di prova approssimativa: giro delle Tre Cime di Lavaredo (solo per test). -->
+<gpx version="1.1" creator="TreeD-test" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Test – Giro Tre Cime</name>
+    <trkseg>
+      <trkpt lat="46.6125" lon="12.2955"><time>2026-08-15T08:00:00Z</time></trkpt>
+      <trkpt lat="46.6131" lon="12.2990"><time>2026-08-15T08:10:00Z</time></trkpt>
+      <trkpt lat="46.6146" lon="12.3030"><time>2026-08-15T08:22:00Z</time></trkpt>
+      <trkpt lat="46.6172" lon="12.3062"><time>2026-08-15T08:35:00Z</time></trkpt>
+      <trkpt lat="46.6205" lon="12.3085"><time>2026-08-15T08:50:00Z</time></trkpt>
+      <trkpt lat="46.6232" lon="12.3108"><time>2026-08-15T09:05:00Z</time></trkpt>
+      <trkpt lat="46.6265" lon="12.3135"><time>2026-08-15T09:20:00Z</time></trkpt>
+      <trkpt lat="46.6300" lon="12.3160"><time>2026-08-15T09:38:00Z</time></trkpt>
+      <trkpt lat="46.6328" lon="12.3172"><time>2026-08-15T09:55:00Z</time></trkpt>
+      <trkpt lat="46.6340" lon="12.3120"><time>2026-08-15T10:40:00Z</time></trkpt>
+      <trkpt lat="46.6330" lon="12.3060"><time>2026-08-15T10:58:00Z</time></trkpt>
+      <trkpt lat="46.6315" lon="12.3000"><time>2026-08-15T11:15:00Z</time></trkpt>
+      <trkpt lat="46.6300" lon="12.2950"><time>2026-08-15T11:30:00Z</time></trkpt>
+      <trkpt lat="46.6280" lon="12.2915"><time>2026-08-15T11:45:00Z</time></trkpt>
+      <trkpt lat="46.6250" lon="12.2885"><time>2026-08-15T12:05:00Z</time></trkpt>
+      <trkpt lat="46.6215" lon="12.2880"><time>2026-08-15T12:25:00Z</time></trkpt>
+      <trkpt lat="46.6180" lon="12.2900"><time>2026-08-15T12:45:00Z</time></trkpt>
+      <trkpt lat="46.6150" lon="12.2925"><time>2026-08-15T13:00:00Z</time></trkpt>
+      <trkpt lat="46.6125" lon="12.2955"><time>2026-08-15T13:15:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

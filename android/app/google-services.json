@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "417459977209",
+    "project_id": "treed-b89bc",
+    "storage_bucket": "treed-b89bc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:417459977209:android:2cfa882e99df39d4319b28",
+        "android_client_info": {
+          "package_name": "com.treed.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "417459977209-ntgfhhpgqjjo4idad5liu80no34vjuu4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.treed.app",
+            "certificate_hash": "f1286aadccaee10666dd91f59fc0e2c9af35db4b"
+          }
+        },
+        {
+          "client_id": "417459977209-5b3cnjksfcbdh5bgp94v6oqegta9r2oh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZrGfnVW0c_bADND2d7Zl6Vwflh-5z2oM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "417459977209-5b3cnjksfcbdh5bgp94v6oqegta9r2oh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1620" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TreeD" />
+  <title>TreeD</title>
+</head>
+<body>
+  <div id="map"></div>
+  <canvas id="hud" class="hidden"></canvas>
+
+  <header class="topbar">
+    <div class="brand">Tree<span>D</span></div>
+    <div class="top-actions">
+      <button id="btnGroup" class="chip friends" aria-label="Amici in gita">👥 Amici<em id="grCount"></em><em id="grDot" class="sync-dot hidden"></em></button>
+      <button id="btnAccount" class="chip round account" aria-label="Account"><span id="accIcon">👤</span><em id="accDot" class="sync-dot hidden"></em></button>
+      <button id="btnLayers" class="chip" aria-label="Livelli mappa">Mappa ▾</button>
+    </div>
+  </header>
+
+  <div id="layersMenu" class="menu hidden">
+    <label><input type="radio" name="base" value="sat" /> Satellite</label>
+    <label><input type="radio" name="base" value="topo" /> Topografica</label>
+    <label><input type="radio" name="base" value="vector" /> Escursionistica <small class="offline-tag">offline</small></label>
+    <hr />
+    <label><input type="checkbox" id="chkTrails" /> Sentieri escursionistici</label>
+    <label><input type="checkbox" id="chkPistes" /> Piste da sci e impianti</label>
+    <label><input type="checkbox" id="chkMtb" /> Percorsi MTB</label>
+    <label><input type="checkbox" id="chkSnow" /> ❄️ Look invernale (neve)</label>
+    <hr />
+    <label><input type="checkbox" id="chk3d" checked /> Rilievo 3D</label>
+    <hr />
+    <button id="btnInfo" class="menu-link">ⓘ Info e crediti</button>
+  </div>
+
+  <button id="btnLocate" class="fab" aria-label="Centra sulla mia posizione">
+    <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+
+  <div id="navHud" class="nav-hud hidden">
+    <div class="nav-top"><span>🧭 <b id="navName"></b></span><button id="btnNavStop" class="nav-x" aria-label="Termina navigazione">✕</button></div>
+    <div class="nav-grid">
+      <div><small>Mancano</small><b id="navRem"></b></div>
+      <div><small>Salita</small><b id="navUp"></b></div>
+      <div><small>Arrivo</small><b id="navEta"></b></div>
+    </div>
+    <div class="progress nav-progress"><div id="navFill"></div></div>
+    <div id="navOff" class="nav-off hidden"></div>
+  </div>
+
+  <button id="btnStopPlay" class="stop-play hidden" aria-label="Chiudi anteprima">✕</button>
+
+  <section id="sheet">
+    <button id="sheetHandle" class="sheet-handle" aria-label="Riduci o espandi il pannello"><span></span></button>
+    <nav class="tabs">
+      <button data-tab="rec" class="active"><i>●</i>Registra</button>
+      <button data-tab="list"><i>⛰</i>Tracce</button>
+      <button data-tab="plan"><i>🧭</i>Naviga</button>
+      <button data-tab="diary"><i>📖</i>Diario</button>
+      <button data-tab="offline"><i>⬇</i>Offline</button>
+    </nav>
+
+    <!-- REGISTRAZIONE -->
+    <div id="panel-rec" class="panel">
+      <div class="stats-grid">
+        <div><small>Tempo</small><b id="rTime">0:00</b></div>
+        <div><small>Distanza</small><b id="rDist">0 m</b></div>
+        <div><small>Salita</small><b id="rGain">0 m</b></div>
+        <div><small>Quota</small><b id="rEle">–</b></div>
+      </div>
+      <div id="gpsInfo" class="muted">GPS non attivo</div>
+      <div id="webNotice" class="web-notice hidden">📱 <b>Registra con lo schermo acceso</b> e l'app aperta: se blocchi il telefono o passi a un'altra app la registrazione si interrompe. Lo schermo resterà acceso da solo durante la registrazione.</div>
+      <div class="rec-buttons">
+        <button id="btnStart" class="btn primary big">● Avvia registrazione</button>
+        <button id="btnPause" class="btn big hidden">❚❚ Pausa</button>
+        <button id="btnResume" class="btn primary big hidden">▶ Riprendi</button>
+        <button id="btnStop" class="btn danger big hidden">■ Termina</button>
+      </div>
+    </div>
+
+    <!-- ELENCO -->
+    <div id="panel-list" class="panel hidden">
+      <label class="btn primary block">
+        ⬆ Importa file GPX
+        <input id="fileGpx" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml,*/*" hidden />
+      </label>
+      <ul id="trackList" class="track-list"></ul>
+    </div>
+
+    <!-- NAVIGA: elenco percorsi -->
+    <div id="panel-plan" class="panel hidden">
+      <div class="search-box">
+        <input id="planSearch" type="search" placeholder="🔍 Cerca rifugio, cima, paese…" aria-label="Cerca un luogo" autocomplete="off" enterkeyhint="search" />
+        <ul id="planResults" class="search-results hidden"></ul>
+      </div>
+      <div class="actions">
+        <button id="btnNewRoute" class="btn primary">＋ Nuovo percorso</button>
+        <label class="btn">⬆ Importa GPX<input id="fileRoute" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml,*/*" hidden /></label>
+      </div>
+      <p class="muted hint">Crea un itinerario toccando la mappa (segue i sentieri), poi seguilo: ti avviso se esci dal percorso.</p>
+      <ul id="routeList" class="track-list"></ul>
+    </div>
+
+    <!-- AMICI IN GITA -->
+    <div id="panel-group" class="panel hidden">
+      <div class="detail-head">
+        <button id="btnGroupBack" class="icon-btn" aria-label="Indietro">‹</button>
+        <h2>👥 Amici in gita</h2>
+      </div>
+      <div id="grBody"></div>
+    </div>
+
+    <!-- PROFILO -->
+    <div id="panel-account" class="panel hidden">
+      <div class="detail-head">
+        <button id="btnAccBack" class="icon-btn" aria-label="Indietro">‹</button>
+        <h2>Il mio profilo</h2>
+      </div>
+      <div class="profile-head">
+        <label class="avatar-big" id="accPhoto" aria-label="Cambia foto"><input id="fileAvatar" type="file" accept="image/*" hidden /></label>
+        <div class="profile-fields">
+          <label>Nome che vedono gli amici<input id="accName" type="text" maxlength="30" autocomplete="off" /></label>
+          <small id="accEmail" class="muted"></small>
+        </div>
+      </div>
+      <div class="actions">
+        <label class="btn small" for="fileAvatar">📷 Cambia foto</label>
+        <button id="btnAvatarGoogle" class="btn small">Usa la foto di Google</button>
+      </div>
+      <div id="accSync" class="muted hint"></div>
+      <div class="actions">
+        <button id="btnAccSync" class="btn">⟳ Sincronizza ora</button>
+        <button id="btnAccOut" class="btn danger">Esci dall'account</button>
+      </div>
+    </div>
+
+    <!-- NAVIGA: pianificazione -->
+    <div id="panel-planedit" class="panel hidden">
+      <div class="detail-head">
+        <button id="btnPlanBack" class="icon-btn" aria-label="Indietro">‹</button>
+        <h2 id="peTitle">Nuovo percorso</h2>
+      </div>
+      <div class="seg" id="peMode">
+        <button data-m="trail" class="active">🥾 Sui sentieri</button>
+        <button data-m="line">📏 Linea retta</button>
+      </div>
+      <div class="search-box search-row">
+        <input id="peSearch" type="search" placeholder="🔍 Aggiungi tappa: rifugio, cima…" aria-label="Cerca un luogo da aggiungere" autocomplete="off" enterkeyhint="search" />
+        <button id="btnPeHere" class="btn small" aria-label="Aggiungi la mia posizione">📍 Qui</button>
+        <ul id="peResults" class="search-results hidden"></ul>
+      </div>
+      <div id="peHint" class="muted hint"></div>
+      <div class="stats-grid" id="peStats"></div>
+      <canvas id="peProfile" class="profile"></canvas>
+      <ol id="peStops" class="stops"></ol>
+      <div class="actions four">
+        <button id="btnPeUndo" class="btn small">↶ Annulla</button>
+        <button id="btnPeLoop" class="btn small">⟲ Anello</button>
+        <button id="btnPeReverse" class="btn small">⇄ Inverti</button>
+        <button id="btnPeClear" class="btn small danger">✕ Svuota</button>
+      </div>
+      <div class="actions">
+        <button id="btnPeCancel" class="btn">Esci</button>
+        <button id="btnPeSave" class="btn primary">Salva</button>
+      </div>
+    </div>
+
+    <!-- NAVIGA: dettaglio percorso -->
+    <div id="panel-route" class="panel hidden">
+      <div class="detail-head">
+        <button id="btnRouteBack" class="icon-btn" aria-label="Indietro">‹</button>
+        <h2 id="rtName"></h2>
+        <button id="btnRouteRename" class="icon-btn" aria-label="Rinomina">✎</button>
+      </div>
+      <div class="stats-grid" id="rtStats"></div>
+      <canvas id="rtProfile" class="profile"></canvas>
+      <button id="btnNavStart" class="btn primary block">🧭 Inizia navigazione</button>
+      <div class="actions four">
+        <button id="btnRouteEdit" class="btn small">✎ Modifica</button>
+        <button id="btnRouteOffline" class="btn small">⬇ Offline</button>
+        <button id="btnRouteGpx" class="btn small">⬇ GPX</button>
+        <button id="btnRouteDelete" class="btn small danger">🗑</button>
+      </div>
+    </div>
+
+    <!-- DIARIO -->
+    <div id="panel-diary" class="panel hidden">
+      <div class="filters">
+        <select id="fPeriod" aria-label="Periodo"></select>
+        <select id="fAct" aria-label="Attività" class="act-sel"><option value="all">Tutte</option><option value="trek">🥾 Trekking</option><option value="ski">⛷️ Sci</option><option value="bike">🚴 Bici</option></select>
+        <input id="fText" type="search" placeholder="Cerca…" aria-label="Cerca per nome o note" />
+      </div>
+      <div class="filters hidden" id="fCustom">
+        <label>Dal <input id="fFrom" type="date" /></label>
+        <label>Al <input id="fTo" type="date" /></label>
+      </div>
+      <div class="stats-grid" id="jTotals"></div>
+      <div class="diary-actions">
+        <button id="btnStats" class="btn primary">📊 Statistiche</button>
+        <button id="btnAddEntry" class="btn">＋ Aggiungi</button>
+        <button id="btnCsv" class="btn" aria-label="Esporta CSV">⬇ CSV</button>
+      </div>
+      <ul id="journalList" class="track-list"></ul>
+    </div>
+
+    <!-- MAPPE OFFLINE -->
+    <div id="panel-offline" class="panel hidden">
+      <p class="muted hint">Scarica le zone dove andrai: senza campo vedrai la mappa <b>Escursionistica</b> con sentieri e rilievo 3D. Il satellite funziona solo online.</p>
+      <button id="btnDlView" class="btn primary block">⬇ Scarica la zona visibile</button>
+      <div id="dlProgress" class="dl-progress hidden">
+        <div class="progress"><div id="dlFill"></div></div>
+        <div class="dl-row"><span id="dlMsg"></span><button id="btnDlCancel" class="btn small">Annulla</button></div>
+      </div>
+      <div id="offTotal" class="muted"></div>
+      <ul id="areaList" class="track-list"></ul>
+    </div>
+
+    <!-- DETTAGLIO -->
+    <div id="panel-detail" class="panel hidden">
+      <div class="detail-head">
+        <button id="btnBack" class="icon-btn" aria-label="Indietro">‹</button>
+        <h2 id="dName"></h2>
+        <button id="btnRename" class="icon-btn" aria-label="Rinomina">✎</button>
+      </div>
+      <div class="stats-grid" id="dStats"></div>
+      <div id="dExtra" class="muted hint hidden"></div>
+      <canvas id="dProfile" class="profile"></canvas>
+      <div id="dPhotos" class="photo-strip"></div>
+      <input id="filePhotos" type="file" accept="image/*" multiple hidden />
+      <div class="actions">
+        <button id="btnPlay" class="btn primary">▶ Anteprima 3D</button>
+        <button id="btnVideo" class="btn primary">🎬 Crea video</button>
+      </div>
+      <div class="actions four">
+        <button id="btnTrim" class="btn small">✂ Modifica</button>
+        <button id="btnFollow" class="btn small">🧭 Segui</button>
+        <button id="btnGpx" class="btn small">⬇ GPX</button>
+        <button id="btnDelete" class="btn small danger">🗑</button>
+      </div>
+    </div>
+
+    <!-- MODIFICA TRACCIA -->
+    <div id="panel-edit" class="panel hidden">
+      <div class="detail-head">
+        <button id="btnTrimBack" class="icon-btn" aria-label="Annulla modifica">‹</button>
+        <h2>Modifica traccia</h2>
+      </div>
+      <p class="muted hint">Sposta i cursori per togliere inizio o fine della traccia.</p>
+      <canvas id="tProfile" class="profile"></canvas>
+      <label class="range-row"><span>Inizio <b id="tStartInfo"></b></span><input id="tStart" type="range" min="0" value="0" /></label>
+      <label class="range-row"><span>Fine <b id="tEndInfo"></b></span><input id="tEnd" type="range" min="0" value="0" /></label>
+      <div id="tSummary" class="trim-summary"></div>
+      <div class="actions">
+        <button id="btnTrimSuggest" class="btn small">✨ Trova soste</button>
+        <button id="btnTrimRestore" class="btn small hidden">↺ Ripristina originale</button>
+      </div>
+      <div class="actions">
+        <button id="btnTrimCancel" class="btn">Annulla</button>
+        <button id="btnTrimSave" class="btn primary">Salva</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATISTICHE -->
+  <div id="statsPage" class="page hidden">
+    <header class="page-head">
+      <button id="btnStatsBack" class="icon-btn" aria-label="Indietro">‹</button>
+      <h2>Statistiche</h2>
+    </header>
+    <div class="page-body">
+      <div class="filters">
+        <select id="sPeriod" aria-label="Periodo"></select>
+        <select id="sAct" aria-label="Attività" class="act-sel"><option value="all">Tutte</option><option value="trek">🥾 Trekking</option><option value="ski">⛷️ Sci</option><option value="bike">🚴 Bici</option></select>
+        <input id="sText" type="search" placeholder="Cerca…" aria-label="Cerca" />
+      </div>
+      <div class="filters hidden" id="sCustom">
+        <label>Dal <input id="sFrom" type="date" /></label>
+        <label>Al <input id="sTo" type="date" /></label>
+      </div>
+      <div class="stats-grid" id="sTotals"></div>
+      <div class="stats-grid three" id="sAverages"></div>
+      <section class="card">
+        <div class="seg" id="sMetric">
+          <button data-m="distance" class="active">Km</button>
+          <button data-m="gain">Dislivello</button>
+          <button data-m="movingTime">Ore</button>
+          <button data-m="count">Uscite</button>
+        </div>
+        <h3 id="chartTitle"></h3>
+        <div class="chart-wrap"><canvas id="chart"></canvas><div id="chartTip" class="chart-tip hidden"></div></div>
+      </section>
+      <section class="card">
+        <h3>Record</h3>
+        <ul id="sRecords" class="records"></ul>
+      </section>
+    </div>
+  </div>
+
+  <div id="render" class="hidden">
+    <div id="stage"></div>
+    <div class="render-bar">
+      <div class="progress"><div id="renderFill"></div></div>
+      <div id="renderMsg">Preparo…</div>
+      <button id="btnCancelRender" class="btn">Annulla</button>
+    </div>
+  </div>
+
+  <div id="photoViewer" class="viewer hidden">
+    <img id="pvImg" alt="Foto del percorso" draggable="false" />
+    <div class="pv-top"><span id="pvCount"></span><button id="pvClose" class="pv-btn" aria-label="Chiudi">✕</button></div>
+    <button id="pvPrev" class="pv-nav prev" aria-label="Foto precedente">‹</button>
+    <button id="pvNext" class="pv-nav next" aria-label="Foto successiva">›</button>
+    <div class="pv-bottom">
+      <div id="pvInfo"></div>
+      <div class="pv-actions">
+        <button id="pvPlace" class="btn small">📍 Posiziona</button>
+        <button id="pvShare" class="btn small">↗ Condividi</button>
+        <button id="pvDelete" class="btn small danger">🗑 Togli</button>
+      </div>
+    </div>
+  </div>
+  <div id="dialog" class="hidden"><div class="dialog-box"></div></div>
+  <div id="toast" class="hidden"></div>
+  <div id="busy" class="hidden"><div class="spinner"></div><span id="busyMsg"></span></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

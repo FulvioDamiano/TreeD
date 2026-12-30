@@ -1,0 +1,58 @@
+Come condividere TreeD (promemoria per te, non per gli amici)
+==============================================================
+
+In questa cartella
+- TreeD-x.y.z.apk ............ l'app Android: mandala così com'è (WhatsApp, Telegram, Drive).
+- webapp\ .................... la versione per iPhone, da mettere online (vedi sotto).
+- TreeD-webapp-x.y.z.zip ..... la stessa web app compressa.
+- LEGGIMI - per gli amici.txt  le istruzioni da girare agli amici.
+
+
+1) ANDROID
+----------
+L'APK è firmato con la chiave di sviluppo di questo PC, che è quella già registrata in
+Firebase: l'accesso con Google funziona anche sui telefoni dei tuoi amici.
+Per gli aggiornamenti ricrea l'APK da questo stesso PC (stessa chiave): installandolo
+sopra quello vecchio i dati restano. Se cambiassi PC, gli amici dovrebbero disinstallare
+e reinstallare (i dati salvati nel cloud con Google si recuperano).
+
+
+2) IPHONE: METTERE ONLINE LA WEB APP (una volta sola, poi solo per aggiornare)
+-------------------------------------------------------------------------------
+Serve un indirizzo https. La strada consigliata è Firebase Hosting, gratuito e nello
+stesso progetto Firebase che usi già: l'accesso con Google funziona subito, anche
+dall'icona sulla Home dell'iPhone.
+
+  Dalla cartella TreeD, in PowerShell:
+    npx firebase-tools login
+    npx firebase-tools deploy --only hosting,firestore:rules
+
+  ("firestore:rules" pubblica anche le regole del database: dalla versione 0.4.0
+   servono per "👥 Amici in gita". Senza, i gruppi danno "permesso negato".)
+
+  Il sito sarà:  https://treed-b89bc.web.app
+  Quello è il link da mandare agli amici con iPhone.
+  Per aggiornare: rifai "scripts\package.ps1" e poi di nuovo il comando deploy.
+
+Alternativa senza installare nulla: Netlify Drop
+  1. Apri https://app.netlify.com/drop e trascina la cartella "webapp".
+  2. Ti dà un indirizzo tipo https://qualcosa.netlify.app
+  3. In Firebase console → Authentication → Impostazioni → Domini autorizzati
+     aggiungi quel dominio, altrimenti l'accesso con Google non funziona.
+  Nota: con Netlify, sull'iPhone l'accesso con Google dall'icona sulla Home
+  può non riuscire (limite di Safari); con Firebase Hosting no.
+
+
+3) DATI E PRIVACY
+-----------------
+Ogni amico che accede con Google vede solo i propri dati (regole Firestore, file firestore.rules).
+Amici in gita: si entra in un gruppo solo con il codice; le posizioni le vede solo chi è nel
+gruppo, e la condivisione si spegne da sola dopo 8 ore. Le foto dei percorsi restano sul telefono.
+Chi non accede tiene tutto solo sul proprio telefono.
+Il piano gratuito di Firebase basta ampiamente per un gruppo di amici.
+
+
+4) RIFARE LA CARTELLA
+---------------------
+  powershell -ExecutionPolicy Bypass -File scripts\package.ps1
+  (aggiungi -Install per installarla anche sul telefono collegato)

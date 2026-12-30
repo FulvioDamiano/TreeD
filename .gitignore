@@ -1,0 +1,12 @@
+node_modules
+dist
+android/app/build
+android/build
+android/.gradle
+*.apk
+condividi
+.firebase
+*.zip
+*.log
+.vscode
+android/local.properties

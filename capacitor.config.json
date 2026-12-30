@@ -1,0 +1,14 @@
+{
+  "appId": "com.treed.app",
+  "appName": "TreeD",
+  "webDir": "dist",
+  "android": {
+    "useLegacyBridge": true
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
+}
