@@ -159,7 +159,7 @@ async function nativeFlow(trackId: string, points: TrackPoint[], w: { start: num
     }
     const fresh = found.items.filter((i) => !i.added).length;
     const intro = `${found.items.length} foto scattate ${windowText(w)}${fresh < found.items.length ? ` (${found.items.length - fresh} già nel percorso)` : ''}. Tocca una foto per toglierla o rimetterla.${limitedNote}`;
-    const chosen = await pickFromGrid('📷 Foto di questa uscita', intro, found.items, more);
+    const chosen = await pickFromGrid('Foto di questa uscita', intro, found.items, more);
     if (chosen === 'more') { await TP.request(); continue; }
     if (!chosen) return;
     try { await importPhotos(trackId, points, chosen.map((c) => c.input)); } finally { TP.cleanup().catch(() => {}); }
@@ -214,7 +214,7 @@ async function webFlow(trackId: string, points: TrackPoint[], w: { start: number
       + (inside ? `ho preselezionato ${inside === 1 ? 'l\'unica scattata' : `le ${inside} scattate`} ${windowText(w)}.` : `nessuna nuova è stata scattata ${windowText(w)}.`)
       + (added ? ` ${added === 1 ? 'Una è già' : `${added} sono già`} nel percorso.` : '')
       + (others ? ` ${others === 1 ? 'Quella fuori orario (o senza data) non è selezionata: toccala' : `Le ${others} fuori orario (o senza data) non sono selezionate: toccale`} se vuoi aggiunger${others === 1 ? 'la' : 'le'} lo stesso.` : '');
-    const chosen = await pickFromGrid('📷 Foto di questa uscita', intro, items);
+    const chosen = await pickFromGrid('Foto di questa uscita', intro, items);
     if (chosen && chosen !== 'more') await importPhotos(trackId, points, chosen.map((c) => c.input));
   } finally {
     items.forEach((i) => URL.revokeObjectURL(i.thumb));
@@ -244,7 +244,7 @@ export function updateTripPhotosButton(points: TrackPoint[]) {
   if (!b) return;
   const ok = !!trackWindow(points);
   b.setAttribute('aria-disabled', String(!ok));
-  b.innerHTML = ok ? '📷 Foto di questa uscita' : '📷 Foto di questa uscita<small>(traccia senza orari)</small>';
+  b.innerHTML = ok ? 'Foto di questa uscita' : 'Foto di questa uscita<small>(traccia senza orari)</small>';
 }
 
 /**
@@ -259,7 +259,7 @@ export async function offerTripPhotos(trackId: string, points: TrackPoint[]) {
     if (acc === 'denied') return;
     if (acc === 'prompt') {
       if (localStorage.getItem(NO_ASK)) return;
-      const r = await D.dialog('<h3>📷 Aggiungo le foto dell\'uscita?</h3><p>TreeD può cercare nella galleria le foto scattate durante questa uscita e metterle sulla traccia. Serve il permesso di accesso alle foto (restano sul telefono).</p>',
+      const r = await D.dialog('<h3>Aggiungo le foto dell\'uscita?</h3><p>TreeD può cercare nella galleria le foto scattate durante questa uscita e metterle sulla traccia. Serve il permesso di accesso alle foto (restano sul telefono).</p>',
         [{ id: 'never', label: 'Non chiedere più' }, { id: 'no', label: 'Non ora' }, { id: 'yes', label: 'Cerca', cls: 'primary' }]);
       if (r.id === 'never') localStorage.setItem(NO_ASK, '1');
       if (r.id !== 'yes') return;
@@ -269,7 +269,7 @@ export async function offerTripPhotos(trackId: string, points: TrackPoint[]) {
     const found = await nativeItems(trackId, w);
     const n = found.items.filter((i) => !i.added).length;
     if (!n) return;
-    const r = await D.dialog(`<h3>📷 Foto dell'uscita</h3><p>Ho trovato ${n === 1 ? 'una foto scattata' : `${n} foto scattate`} durante l'uscita: vuoi sceglier${n === 1 ? 'la' : 'le'}?</p>`,
+    const r = await D.dialog(`<h3>Foto dell'uscita</h3><p>Ho trovato ${n === 1 ? 'una foto scattata' : `${n} foto scattate`} durante l'uscita: vuoi sceglier${n === 1 ? 'la' : 'le'}?</p>`,
       [{ id: 'no', label: 'No, grazie' }, { id: 'yes', label: 'Scegli', cls: 'primary' }]);
     if (r.id === 'yes') await nativeFlow(trackId, points, w, found);
   } catch (e) {

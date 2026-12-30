@@ -47,7 +47,7 @@ export async function maybeBatteryTip(dialog: Dialog, openSettings: () => void) 
   if (Capacitor.getPlatform() !== 'android' || localStorage.getItem(TIP_KEY)) return;
   localStorage.setItem(TIP_KEY, '1');
   const r = await dialog(
-    `<h3>🔋 Registrazione affidabile</h3>
+    `<h3>Registrazione affidabile</h3>
     <p>Alcuni telefoni fermano le app in background per risparmiare batteria, e la traccia si interrompe a schermo spento.</p>
     <p>Apri le impostazioni dell'app e scegli <b>Batteria → Nessuna restrizione</b>.</p>
     <p class="muted">Xiaomi / Redmi / POCO: attiva anche <b>Avvio automatico</b>.</p>`,

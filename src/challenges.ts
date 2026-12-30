@@ -82,7 +82,6 @@ const ACT_ICON: Record<ActFilter, string> = { all: '🏔️', trek: '🥾', ski:
 function metricLabel(m: MetricKey, act: ActFilter = 'all') {
   return { km: act === 'ski' ? 'Km sciati' : 'Km', gain: act === 'ski' ? 'Discesa' : 'Dislivello', outings: 'Uscite', hours: 'Ore' }[m];
 }
-const METRIC_ICON: Record<MetricKey, string> = { km: '📏', gain: '⛰️', outings: '🥾', hours: '⏱️' };
 
 // 'always': anche 4.808 col punto (in italiano di norma solo da 5 cifre)
 const nf = (v: number, d = 0) => v.toLocaleString('it-IT', { maximumFractionDigits: d, useGrouping: 'always' as unknown as boolean });
@@ -326,7 +325,7 @@ function describe(c: Challenge): string {
 }
 
 async function invite(c: Challenge) {
-  const text = `Ti sfido su TreeD! “${c.name}” (${fmtRange(c)}): ${describe(c)}. Entra con il codice ${c.code} (👥 Amici → 🏆 Sfide).`;
+  const text = `Ti sfido su TreeD! “${c.name}” (${fmtRange(c)}): ${describe(c)}. Entra con il codice ${c.code} (Amici → Sfide).`;
   try {
     if (native) await Share.share({ title: 'Sfida TreeD', text });
     else if (navigator.share) await navigator.share({ title: 'Sfida TreeD', text });
@@ -366,11 +365,11 @@ export function presetRange(p: Preset, from: string, to: string, now = new Date(
 }
 
 const TEAM_PRESETS: { label: string; metric: MetricKey; target: number }[] = [
-  { label: '🏔️ Everest 8.849 m', metric: 'gain', target: 8849 },
-  { label: '⛰️ Monte Bianco 4.808 m', metric: 'gain', target: 4808 },
-  { label: '📏 1.000 km', metric: 'km', target: 1000 },
-  { label: '🥾 50 uscite', metric: 'outings', target: 50 },
-  { label: '⏱️ 100 ore', metric: 'hours', target: 100 },
+  { label: 'Everest 8.849 m', metric: 'gain', target: 8849 },
+  { label: 'Monte Bianco 4.808 m', metric: 'gain', target: 4808 },
+  { label: '1.000 km', metric: 'km', target: 1000 },
+  { label: '50 uscite', metric: 'outings', target: 50 },
+  { label: '100 ore', metric: 'hours', target: 100 },
 ];
 
 function createForm(d: Draft): string {
@@ -379,14 +378,14 @@ function createForm(d: Draft): string {
     `<button type="button" class="ch-tog${on ? ' on' : ''}" data-g="${group}" data-v="${val}">${label}${hint ? `<small>${hint}</small>` : ''}</button>`;
   const now = new Date();
   const monthName = now.toLocaleDateString('it-IT', { month: 'long' });
-  return `<h3>🏆 Nuova sfida</h3>
+  return `<h3>Nuova sfida</h3>
   <div class="ch-form">
     <input type="text" id="chfName" maxlength="60" placeholder="Nome (es. Gennaio in montagna)" value="${e(d.name)}" />
     <div class="ch-lbl">Tipo di sfida <small>(anche più di uno)</small></div>
     <div class="ch-togs col">
-      ${tog('kind', 'rank', '🏅 Classifica tra amici', d.rank, 'chi fa di più')}
-      ${tog('kind', 'team', '🤝 Obiettivo di squadra', d.team, 'i numeri di tutti si sommano')}
-      ${tog('kind', 'personal', '🎯 Obiettivi personali', d.personal, 'ognuno sceglie il suo traguardo')}
+      ${tog('kind', 'rank', 'Classifica tra amici', d.rank, 'chi fa di più')}
+      ${tog('kind', 'team', 'Obiettivo di squadra', d.team, 'i numeri di tutti si sommano')}
+      ${tog('kind', 'personal', 'Obiettivi personali', d.personal, 'ognuno sceglie il suo traguardo')}
     </div>
     <div class="ch-team-box${d.team ? '' : ' hidden'}">
       <div class="ch-lbl">Traguardo di squadra</div>
@@ -398,7 +397,7 @@ function createForm(d: Draft): string {
     </div>
     <div class="ch-lbl">Cosa conta</div>
     <div class="ch-togs grid2">
-      ${METRICS.map((m) => tog('metric', m, `${METRIC_ICON[m]} ${{ km: 'Km', gain: 'Dislivello', outings: 'N. di uscite', hours: 'Ore in movimento' }[m]}`, d.metrics.includes(m))).join('')}
+      ${METRICS.map((m) => tog('metric', m, `${{ km: 'Km', gain: 'Dislivello', outings: 'N. di uscite', hours: 'Ore in movimento' }[m]}`, d.metrics.includes(m))).join('')}
     </div>
     <div class="ch-lbl">Attività</div>
     <div class="ch-togs seg">
@@ -409,7 +408,7 @@ function createForm(d: Draft): string {
       ${tog('preset', 'week', 'Questa settimana', d.preset === 'week')}
       ${tog('preset', 'month', `Questo mese <small>(${monthName})</small>`, d.preset === 'month')}
       ${tog('preset', 'next30', 'Prossimi 30 giorni', d.preset === 'next30')}
-      ${tog('preset', 'custom', '📅 Date a scelta', d.preset === 'custom')}
+      ${tog('preset', 'custom', 'Date a scelta', d.preset === 'custom')}
     </div>
     <div class="ch-row ch-dates${d.preset === 'custom' ? '' : ' hidden'}">
       <label>Dal<input type="date" id="chfFrom" value="${d.from}" /></label>
@@ -510,7 +509,7 @@ async function createDialog() {
       const code = await createChallenge(c);
       D.busy(null);
       openDetail(code);
-      const r2 = await D.dialog(`<h3>Sfida creata 🎉</h3><p>Manda agli amici il codice <b class="ch-bigcode">${code}</b>: lo inseriscono in “👥 Amici → 🏆 Sfide”.</p>`,
+      const r2 = await D.dialog(`<h3>Sfida creata</h3><p>Manda agli amici il codice <b class="ch-bigcode">${code}</b>: lo inseriscono in “Amici → Sfide”.</p>`,
         [{ id: 'later', label: 'Dopo' }, { id: 'invite', label: '↗ Invita', cls: 'primary' }]);
       if (r2.id === 'invite') await invite(mine.find((x) => x.code === code)!);
     } catch (e) { D.busy(null); D.toast(errMsg(e), 5000); }
@@ -523,10 +522,10 @@ async function personalDialog(c: Challenge) {
   const cur = me?.personal;
   const metric0 = cur?.metric ?? c.metrics[0];
   const sugg: Record<MetricKey, number[]> = { km: [50, 100, 200, 500], gain: [2000, 5000, 8849, 15000], outings: [4, 8, 12, 20], hours: [10, 20, 40, 80] };
-  const html = `<h3>🎯 Il mio obiettivo</h3>
+  const html = `<h3>Il mio obiettivo</h3>
     <p>Un traguardo tutto tuo per “${D.escapeHtml(c.name)}”: gli amici vedono a che punto sei.</p>
     <div class="ch-form">
-      <div class="ch-togs seg" id="chpMetric">${c.metrics.map((m) => `<button type="button" class="ch-tog${m === metric0 ? ' on' : ''}" data-v="${m}">${METRIC_ICON[m]} ${metricLabel(m, c.activity)}</button>`).join('')}</div>
+      <div class="ch-togs seg" id="chpMetric">${c.metrics.map((m) => `<button type="button" class="ch-tog${m === metric0 ? ' on' : ''}" data-v="${m}">${metricLabel(m, c.activity)}</button>`).join('')}</div>
       <div class="ch-togs wrap" id="chpSugg"></div>
       <input type="number" id="chpTarget" inputmode="decimal" min="1" value="${cur ? cur.target : ''}" placeholder="Traguardo" />
     </div>`;
@@ -596,9 +595,9 @@ function boardHtml(c: Challenge, ms: ChMember[]) {
   const rows = ranking(ms, metric);
   const best = Math.max(1e-9, ...rows.map((r) => r.v));
   const tabs = c.metrics.length > 1
-    ? `<div class="ch-seg">${c.metrics.map((m) => `<button data-metric="${m}" class="${m === metric ? 'on' : ''}">${METRIC_ICON[m]} ${metricLabel(m, c.activity)}</button>`).join('')}</div>` : '';
+    ? `<div class="ch-seg">${c.metrics.map((m) => `<button data-metric="${m}" class="${m === metric ? 'on' : ''}">${metricLabel(m, c.activity)}</button>`).join('')}</div>` : '';
   const nobody = rows.every((r) => r.v === 0);
-  return `<section class="ch-card ch-board"><h3>🏅 ${isOver(c) ? 'Classifica finale' : 'Classifica'}</h3>${tabs}
+  return `<section class="ch-card ch-board"><h3>${isOver(c) ? 'Classifica finale' : 'Classifica'}</h3>${tabs}
     ${nobody ? `<p class="ch-empty">${notYet(c) ? 'La sfida non è ancora iniziata.' : 'Ancora nessuna uscita nel periodo: chi inizia? 💪'}</p>` : podiumHtml(rows, metric)}
     <ol class="ch-rows">${rows.map((r) => `<li class="${r.m.uid === user?.uid ? 'me' : ''}">
       <em>${r.v > 0 && r.pos <= 3 ? MEDAL[r.pos] : r.pos}</em>${avatar(r.m, 'sm')}
@@ -627,11 +626,11 @@ function teamHtml(c: Challenge, ms: ChMember[]) {
   const left = target - sum;
   const legend = [...ms].filter((m) => m.totals[metric] > 0).sort((a, b) => b.totals[metric] - a.totals[metric])
     .map((m) => `<span><i style="background:${colorOf(m.uid)}"></i>${D.escapeHtml(m.name)} ${fmtVal(metric, m.totals[metric])}</span>`).join('');
-  return `<section class="ch-card ch-team${done ? ' done' : ''}"><h3>🤝 Obiettivo di squadra</h3>
+  return `<section class="ch-card ch-team${done ? ' done' : ''}"><h3>Obiettivo di squadra</h3>
     <div class="ch-big"><b>${fmtVal(metric, sum)}</b><span>di ${fmtVal(metric, target)}</span><em>${Math.floor(pct)}%</em></div>
     <div class="ch-stack">${segs}${ticks}</div>
     ${legend ? `<div class="ch-legend">${legend}</div>` : ''}
-    <p class="ch-msg">${done ? '🏆 Obiettivo raggiunto! Grandi!' : isOver(c) ? `Mancavano ${fmtVal(metric, left)}.` : `Mancano ${fmtVal(metric, left)}${msg ? '' : '.'}`}${msg ? `<br>${D.escapeHtml(msg)}` : ''}</p></section>`;
+    <p class="ch-msg">${done ? 'Obiettivo raggiunto! Grandi!' : isOver(c) ? `Mancavano ${fmtVal(metric, left)}.` : `Mancano ${fmtVal(metric, left)}${msg ? '' : '.'}`}${msg ? `<br>${D.escapeHtml(msg)}` : ''}</p></section>`;
 }
 
 function personalHtml(c: Challenge, ms: ChMember[]) {
@@ -640,22 +639,22 @@ function personalHtml(c: Challenge, ms: ChMember[]) {
   const rows = [...ms].sort((a, b) => (a.uid === user?.uid ? -1 : b.uid === user?.uid ? 1 : 0)
     || Number(!!b.personal) - Number(!!a.personal)
     || (b.personal ? b.totals[b.personal.metric] / b.personal.target : 0) - (a.personal ? a.totals[a.personal.metric] / a.personal.target : 0));
-  return `<section class="ch-card ch-personal"><h3>🎯 Obiettivi personali</h3>
+  return `<section class="ch-card ch-personal"><h3>Obiettivi personali</h3>
     <ul>${rows.map((m) => {
       if (!m.personal) return `<li class="none">${avatar(m, 'sm')}<div class="ch-who"><b>${D.escapeHtml(m.name)}${youTag(m)}</b><small>nessun obiettivo</small></div></li>`;
       const v = m.totals[m.personal.metric], t = m.personal.target, p = Math.min(100, (v / t) * 100);
       return `<li class="${v >= t ? 'ok' : ''}">${avatar(m, 'sm')}<div class="ch-who"><b>${D.escapeHtml(m.name)}${youTag(m)}</b>
         <span class="ch-bar big"><i style="width:${p}%;background:${colorOf(m.uid)}"></i></span>
-        <small>${fmtVal(m.personal.metric, v)} di ${fmtVal(m.personal.metric, t)}${v >= t ? ' · ✅ raggiunto!' : ''}</small></div><span class="ch-val">${Math.floor((v / t) * 100)}%</span></li>`;
+        <small>${fmtVal(m.personal.metric, v)} di ${fmtVal(m.personal.metric, t)}${v >= t ? ' · raggiunto!' : ''}</small></div><span class="ch-val">${Math.floor((v / t) * 100)}%</span></li>`;
     }).join('')}</ul>
-    ${!isOver(c) && me ? `<button class="btn block ch-goal" data-act="goal">🎯 ${me.personal ? 'Cambia il mio obiettivo' : 'Imposta il mio obiettivo'}</button>` : ''}</section>`;
+    ${!isOver(c) && me ? `<button class="btn block ch-goal" data-act="goal">${me.personal ? 'Cambia il mio obiettivo' : 'Imposta il mio obiettivo'}</button>` : ''}</section>`;
 }
 
 function detailHtml(c: Challenge): string {
   const ms = [...(membersBy.get(c.code)?.values() ?? [])];
   setPalette(ms);
   const state = isOver(c) ? 'over' : notYet(c) ? 'soon' : 'live';
-  const kinds = [c.rank && '🏅 Classifica', c.team && '🤝 Squadra', c.personal && '🎯 Personali'].filter(Boolean).join(' · ');
+  const kinds = [c.rank && 'Classifica', c.team && 'Squadra', c.personal && 'Personali'].filter(Boolean).join(' · ');
   const total = c.end - c.start;
   const elapsed = Math.min(1, Math.max(0, (Date.now() - c.start) / total));
   return `<section class="ch-hero ${state}">
@@ -690,7 +689,7 @@ function listCard(c: Challenge): string {
       : '<small class="ch-muted">Nessuna uscita registrata</small>';
     if (c.team) {
       const sum = ms.reduce((s, m) => s + m.totals[c.team!.metric], 0);
-      extra += `<small class="ch-muted">${sum >= c.team.target ? '🏆 Obiettivo di squadra raggiunto' : `Squadra: ${fmtVal(c.team.metric, sum)} di ${fmtVal(c.team.metric, c.team.target)}`}</small>`;
+      extra += `<small class="ch-muted">${sum >= c.team.target ? 'Obiettivo di squadra raggiunto' : `Squadra: ${fmtVal(c.team.metric, sum)} di ${fmtVal(c.team.metric, c.team.target)}`}</small>`;
     }
   } else {
     if (c.team) {
@@ -737,10 +736,10 @@ function render() {
     const code = view.code;
     const c = mine.find((x) => x.code === code);
     if (!c) { view = { kind: 'list' }; return render(); }
-    title.textContent = '🏆 Sfida';
+    title.textContent = 'Sfida';
     body.innerHTML = detailHtml(c);
   } else {
-    title.textContent = '🏆 Sfide';
+    title.textContent = 'Sfide';
     body.innerHTML = listHtml();
     const i = body.querySelector<HTMLInputElement>('#chCode');
     if (i) { i.value = typed; if (focused) i.focus(); }
@@ -763,9 +762,9 @@ function ensurePage(): HTMLElement {
   page = document.createElement('div');
   page.id = 'chPage';
   page.className = 'ch-page hidden';
-  page.innerHTML = `<header class="ch-head"><button class="ch-back" aria-label="Indietro">‹</button><h2>🏆 Sfide</h2></header><div class="ch-body"></div>`;
+  page.innerHTML = `<header class="ch-head"><button class="ch-back" aria-label="Indietro">‹</button><h2>Sfide</h2></header><div class="ch-body"></div>`;
   document.body.appendChild(page);
-  page.querySelector('.ch-back')!.addEventListener('click', back);
+  page.querySelector('.ch-back')!.addEventListener('click', uiBack);
   const body = page.querySelector<HTMLElement>('.ch-body')!;
   body.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
@@ -780,6 +779,23 @@ function ensurePage(): HTMLElement {
   return page;
 }
 
+// Tasto indietro di Android: ogni livello aperto (pagina, dettaglio) aggiunge una voce
+// alla cronologia; MainActivity fa goBack() sulla WebView e qui arriva "popstate".
+let histDepth = 0;
+let skipPop = false;
+function pushLevel() { history.pushState({ treed: 'ch' }, ''); histDepth++; }
+/** Freccia "‹" della pagina: passa dalla cronologia, così resta allineata al tasto di sistema. */
+function uiBack() {
+  if (histDepth > 0) history.back();
+  else back();
+}
+window.addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; return; }
+  if (histDepth === 0) return;
+  histDepth--;
+  if (page && !page.classList.contains('hidden')) back();
+});
+
 function back() {
   if (view.kind === 'detail') { stopDetail(); view = { kind: 'list' }; render(); void refreshList(); }
   else closeChallenges();
@@ -789,6 +805,7 @@ function stopDetail() { unsubDetail?.(); unsubDetail = null; }
 
 function openDetail(code: string) {
   ensurePage().classList.remove('hidden');
+  if (view.kind !== 'detail') pushLevel();
   stopDetail();
   view = { kind: 'detail', code };
   page!.querySelector<HTMLElement>('.ch-body')!.scrollTop = 0;
@@ -825,6 +842,9 @@ async function refreshList() {
 /** Apre la pagina delle sfide. */
 export function openChallenges() {
   ensurePage().classList.remove('hidden');
+  if (histDepth === 0) pushLevel();
+  else if (histDepth > 1) { skipPop = true; history.go(1 - histDepth); histDepth = 1; }
+  stopDetail();
   view = { kind: 'list' };
   page!.querySelector<HTMLElement>('.ch-body')!.scrollTop = 0;
   render();
@@ -834,6 +854,8 @@ export function openChallenges() {
 export function closeChallenges() {
   stopDetail();
   page?.classList.add('hidden');
+  // chiusura non dal tasto indietro (es. logout): toglie le voci rimaste in cronologia
+  if (histDepth > 0) { skipPop = true; history.go(-histDepth); histDepth = 0; }
 }
 
 async function act(a: string) {
@@ -864,8 +886,8 @@ async function act(a: string) {
       if (r.id !== 'yes') return;
       stopDetail();
       await leaveChallenge(c, del);
-      view = { kind: 'list' };
-      render();
+      if (histDepth > 1) uiBack(); // torna all'elenco consumando la voce del dettaglio
+      else { view = { kind: 'list' }; render(); }
       D.toast(del ? 'Sfida eliminata' : 'Sei uscito dalla sfida');
     }
   } catch (e) {
@@ -883,7 +905,7 @@ export function initChallenges(deps: Deps) {
     const b = document.createElement('button');
     b.id = 'chEntry';
     b.className = 'ch-entry';
-    b.innerHTML = '<span class="ch-entry-ico">🏆</span><span><b>Sfide con gli amici</b><small>Classifiche e obiettivi: km, dislivello, uscite, ore</small></span><em id="chEntryCount"></em><span class="ch-chev">›</span>';
+    b.innerHTML = '<span class="ch-entry-txt"><b>Sfide con gli amici</b><small>Classifiche e obiettivi: km, dislivello, uscite, ore</small></span><em id="chEntryCount"></em><span class="ch-chev">›</span>';
     b.addEventListener('click', openChallenges);
     gr.parentElement!.insertBefore(b, gr);
   }

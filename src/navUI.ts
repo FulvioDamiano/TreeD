@@ -6,7 +6,8 @@ import { Capacitor } from '@capacitor/core';
 import { Geolocation } from './geolocation';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { bounds, dist, fmtDate, fmtDist, type TrackPoint } from './geo';
-import { parseGpx, toGpx } from './gpx';
+import { toGpx } from './gpx';
+import { parseTrackFile } from './importers';
 import { deleteRoute, getRoute, getState, listRoutes, putRoute, setState } from './db';
 import { isBike, joinSegments, overlapShare, PROFILES, routeStats, RouteFollower, segment, type LatLon, type Profile, type Route, type SegMode, type SegOpts, type Waypoint } from './route';
 import { setRoute } from './mapstyle';
@@ -17,6 +18,7 @@ import { attachSearch, type Place } from './search';
 import { lastKnown, quickFix, remember } from './locate';
 import { sampleElevations } from './dem';
 import { showRouteWeather } from './weather';
+import { poiAt, POI_LABEL } from './poi';
 
 export interface Fix { lat: number; lon: number; accuracy: number; altitude: number | null }
 
@@ -64,8 +66,7 @@ export async function refreshRoutes() {
     ul.innerHTML = '<li class="empty">Nessun percorso. Creane uno toccando la mappa, importa un GPX o usa “Segui” su una traccia registrata.</li>';
     return;
   }
-  const icon = { plan: '🧭', gpx: '📄', track: '⛰' } as const;
-  ul.innerHTML = routes.map((r) => `<li data-id="${r.id}"><b>${icon[r.source] ?? ''} ${D.escapeHtml(r.name)}</b>
+  ul.innerHTML = routes.map((r) => `<li data-id="${r.id}"><b>${D.escapeHtml(r.name)}</b>
     <span>${fmtDist(r.stats.distance)} · D+ ${Math.round(r.stats.gain)} m · ~${fmtHours(r.stats.time)}${nav?.route.id === r.id ? ' · <em class="nav-on">in navigazione</em>' : ''}</span></li>`).join('');
   ul.querySelectorAll<HTMLLIElement>('li[data-id]').forEach((li) => li.addEventListener('click', () => openRoute(li.dataset.id!)));
 }
@@ -88,11 +89,11 @@ export async function openRoute(id: string) {
   $('rtName').textContent = r.name;
   $('rtStats').innerHTML = statsHtml(r.stats, isBike(r.profile));
   $('btnRouteEdit').classList.toggle('hidden', r.source !== 'plan');
-  $('btnNavStart').textContent = nav?.route.id === r.id ? '■ Termina navigazione' : '🧭 Inizia navigazione';
+  $('btnNavStart').textContent = nav?.route.id === r.id ? '■ Termina navigazione' : 'Inizia navigazione';
   drawTrackProfile($<HTMLCanvasElement>('rtProfile'), r.points);
   showRouteWeather('rtProfile', r.points);
   await D.mapReady;
-  setRoute(D.map, r.points, [r.points[0], r.points[r.points.length - 1]]);
+  showSavedRoute(r);
   fitPoints(r.points);
 }
 
@@ -333,7 +334,7 @@ function toggleLoop() {
     pl.segs.push(newSeg(pl.mode));
     computeSeg(pl.segs.length - 1);
     fitAfterLoop = true;
-    D.toast('Anello: il ritorno evita la strada dell\'andata · 🔀 per altre varianti', 3500);
+    D.toast('Anello: il ritorno evita la strada dell\'andata · “Variante” per altre strade', 3500);
   }
   paintMode();
   renderPlan();
@@ -412,7 +413,7 @@ function extraHtml(s: Route['stats'], pts: TrackPoint[], fresh: number | null) {
   if (fresh != null) parts.push(`ritorno su strada nuova ${B(`${fresh}%`)}`);
   const target = pl.loop ? pl.segs[ci] : pl.segs[pl.segs.length - 1];
   const btn = target?.mode === 'trail' && pts.length > 1
-    ? `<button id="btnPeAlt" class="btn small" style="padding:4px 10px;margin-left:auto">🔀 Variante</button>` : '';
+    ? `<button id="btnPeAlt" class="btn small" style="padding:4px 10px;margin-left:auto">Variante</button>` : '';
   return `<div class="pe-extra" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:none;padding:2px 2px 0;text-align:left;font-size:13px;color:var(--muted)">
     ${parts.map((x) => `<span>${x}</span>`).join('')}${btn}</div>`;
 }
@@ -444,11 +445,21 @@ function renderPlan() {
   });
   // nell'anello l'arrivo coincide con la partenza: un solo marcatore
   if (pl.loop) shownWps.pop();
-  D.mapReady.then(() => setRoute(D.map, pts.length > 1 ? pts : null, shownWps));
+  D.mapReady.then(() => setRoute(D.map, pts.length > 1 ? pts : null, shownWps, pl.loop));
   renderStops(fresh);
 }
 
-const STOP_COLOR = (i: number, n: number) => i === 0 ? '#ffffff' : i === n - 1 ? '#ef4444' : '#fde68a';
+const STOP_COLOR = (i: number, n: number, loop = false) => i === 0 || (loop && i === n - 1) ? '#ffffff' : i === n - 1 ? '#ef4444' : '#fde68a';
+
+/** Un percorso salvato è un anello? (segnato come tale, o partenza e arrivo a pochi metri) */
+const isLoopRoute = (r: Route) => !!r.loop || (r.points.length > 2 && dist(r.points[0], r.points[r.points.length - 1]) < 30);
+/** Percorso salvato sulla mappa: partenza e arrivo, oppure un solo marcatore se è un anello. */
+function showSavedRoute(r: Route) {
+  const a = r.points[0], b = r.points[r.points.length - 1];
+  if (!a) { setRoute(D.map, null); return; }
+  const loop = isLoopRoute(r);
+  setRoute(D.map, r.points, loop ? [a] : [a, b], loop);
+}
 
 /** Elenco delle tappe sotto la mappa, con distanza dalla partenza e ✕ per toglierle. */
 function renderStops(fresh: number | null = null) {
@@ -468,7 +479,7 @@ function renderStops(fresh: number | null = null) {
     const pending = i > 0 && !pl.segs[i - 1]?.pts ? ' · calcolo…' : '';
     const where = closing ? (fresh == null ? '' : fresh < 30 ? 'stessa strada dell\'andata' : fresh < 70 ? 'in parte per un\'altra strada' : 'per un\'altra strada')
       : w.name ? D.escapeHtml(w.name) : `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`;
-    return `<li data-i="${i}"><span class="stop-dot" style="background:${STOP_COLOR(i, n)}"></span>
+    return `<li data-i="${i}"><span class="stop-dot" style="background:${STOP_COLOR(i, n, pl.loop)}"></span>
       <div><b>${label}</b><small>${where}${km}${pending}</small></div>
       <button class="stop-x" data-del="${i}" aria-label="Togli ${label}">✕</button></li>`;
   }).join('');
@@ -630,7 +641,7 @@ async function startNav(r: Route) {
   document.body.classList.add('navigating');
   paintHud(r.stats.distance, r.stats.gain, r.stats.time, 0, 0);
   await D.mapReady;
-  setRoute(D.map, r.points, [r.points[0], r.points[r.points.length - 1]]);
+  showSavedRoute(r);
   if (record && !D.isRecording()) await D.startRecording();
   navRecordingChanged(D.isRecording());
   D.setFollowing(true);
@@ -651,7 +662,7 @@ export function stopNav(silent = false) {
   document.body.classList.remove('navigating');
   if (!silent) {
     if ($('panel-route').classList.contains('hidden') && $('panel-planedit').classList.contains('hidden')) D.mapReady.then(() => setRoute(D.map, null));
-    $('btnNavStart').textContent = '🧭 Inizia navigazione';
+    $('btnNavStart').textContent = 'Inizia navigazione';
     D.toast('Navigazione terminata');
   }
 }
@@ -663,7 +674,7 @@ export function navOnTab(tab: string) {
   if (tab === 'plan') refreshRoutes();
   if (tab === 'route' || tab === 'planedit') return;
   D.mapReady.then(() => {
-    if (nav) setRoute(D.map, nav.route.points, [nav.route.points[0], nav.route.points[nav.route.points.length - 1]]);
+    if (nav) showSavedRoute(nav.route);
     else setRoute(D.map, null);
   });
 }
@@ -770,6 +781,9 @@ export function initNav(deps: Deps) {
         return;
       }
     }
+    // su un rifugio/bivacco/cima: tappa esattamente lì e col suo nome
+    const poi = poiAt(map, e.point);
+    if (poi) { addWaypoint({ lat: poi.lat, lon: poi.lon, name: poi.name || POI_LABEL[poi.type] }); return; }
     addWaypoint({ lat: e.lngLat.lat, lon: e.lngLat.lng });
   });
 
@@ -804,7 +818,7 @@ export function initNav(deps: Deps) {
     // anteprima: tappe con quella trascinata nella nuova posizione
     const preview = shownWps.slice();
     if (drag.insert) preview.splice(drag.i, 0, drag.at); else preview[drag.i] = drag.at;
-    setRoute(map, planPoints().length > 1 ? planPoints() : null, preview);
+    setRoute(map, planPoints().length > 1 ? planPoints() : null, preview, plan.loop);
   };
   const onUp = () => {
     const d = drag;
@@ -864,9 +878,15 @@ export function initNav(deps: Deps) {
     input.value = '';
     if (!file) return;
     try {
-      const { name, points } = parseGpx(await file.text(), file.name.replace(/\.gpx$/i, ''));
-      await routeFromPoints(name, points, 'gpx');
-    } catch (err: any) { deps.toast(err?.message ?? 'GPX non valido'); }
+      // GPX, FIT, TCX o ZIP (es. "Esporta originale" di Garmin Connect): stessi lettori dell'importazione tracce
+      const tracks = (await parseTrackFile(file.name, new Uint8Array(await file.arrayBuffer()))).filter((t) => t.points.length > 1);
+      if (!tracks.length) throw new Error(`${file.name}: nessuna traccia utilizzabile`);
+      // uno ZIP può contenerne più d'una: come percorso si usa la più lunga
+      const t = tracks.reduce((a, b) => (b.points.length > a.points.length ? b : a));
+      const name = t.name || file.name.replace(/^.*[\\/]/, '').replace(/\.[a-z0-9]+$/i, '') || `Percorso ${fmtDate(Date.now())}`;
+      await routeFromPoints(name, t.points, 'gpx');
+      if (tracks.length > 1) deps.toast(`Il file conteneva ${tracks.length} tracce: aperta la più lunga`, 4000);
+    } catch (err: any) { deps.toast(err?.message ?? 'File non valido'); }
   });
 
   $('btnRouteBack').addEventListener('click', () => deps.showTab('plan'));

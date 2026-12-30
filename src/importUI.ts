@@ -147,7 +147,7 @@ export async function garminHelp() {
     : ios
       ? 'Safari salva il file in <b>File → Download</b>: torna in TreeD, tocca <b>⬆ Importa traccia</b> e sceglilo da lì.'
       : 'Torna in TreeD, tocca <b>⬆ Importa traccia</b> e scegli il file scaricato. Puoi selezionarne più di uno insieme.';
-  const r = await deps.dialog(`<h3>⌚ Tracce dal Garmin</h3>
+  const r = await deps.dialog(`<h3>Tracce dal Garmin</h3>
     <ol class="help-steps">
       <li>Sincronizza l'orologio con l'app <b>Garmin Connect</b> come al solito (l'app però non permette di esportare).</li>
       <li>Apri <b>connect.garmin.com</b> nel browser del telefono o del PC e accedi con il tuo account Garmin.</li>
