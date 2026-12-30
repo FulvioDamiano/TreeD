@@ -23,6 +23,21 @@ export interface Photo {
   thumb: Blob;
   name: string;
   added: number;
+  /** Origine (es. "ms:123" = foto della galleria Android), per riconoscere le foto già aggiunte. */
+  src?: string;
+}
+
+/** Foto da aggiungere: un file scelto oppure un'immagine con dati già noti (es. dalla galleria del telefono). */
+export interface PhotoInput {
+  /** L'immagine, oppure `open` per caricarla solo al momento (evita di tenere in memoria tutte le foto insieme). */
+  blob?: Blob;
+  open?: () => Promise<{ blob: Blob; exif?: PhotoInput['exif'] }>;
+  name: string;
+  src?: string;
+  /** Dati EXIF già letti (se mancano si leggono dal file). */
+  exif?: { lat: number | null; lon: number | null; time: number | null };
+  /** Ora da usare se il file non ne riporta una (es. DATE_TAKEN della galleria). */
+  fallbackTime?: number | null;
 }
 
 interface Deps {
@@ -51,7 +66,7 @@ function exifTime(raw: unknown, offset: unknown): number | null {
   return +new Date(y, mo - 1, d, h, mi, s);
 }
 
-async function readExif(file: Blob): Promise<{ lat: number | null; lon: number | null; time: number | null }> {
+export async function readExif(file: Blob): Promise<{ lat: number | null; lon: number | null; time: number | null }> {
   let lat: number | null = null, lon: number | null = null, time: number | null = null;
   const exifr = (await import('exifr')).default; // caricato solo quando si aggiungono foto
   try {
@@ -129,13 +144,17 @@ async function shrink(file: Blob) {
 }
 
 /** Aggiunge le foto scelte alla traccia. Ritorna il riepilogo. */
-export async function addPhotos(trackId: string, points: TrackPoint[], files: File[], onProgress: (i: number, n: number) => void) {
+export async function addPhotos(trackId: string, points: TrackPoint[], files: (File | PhotoInput)[], onProgress: (i: number, n: number) => void) {
   const res = { gps: 0, time: 0, none: 0, failed: 0 };
   for (let i = 0; i < files.length; i++) {
     onProgress(i, files.length);
-    const f = files[i];
+    const it = files[i];
+    const f: PhotoInput = it instanceof Blob ? { blob: it, name: it.name } : it;
     try {
-      const ex = await readExif(f);
+      let blob = f.blob, exif = f.exif;
+      if (!blob) { const o = await f.open!(); blob = o.blob; exif ??= o.exif; }
+      const ex = { ...(exif ?? await readExif(blob)) };
+      if (ex.time == null && f.fallbackTime != null) ex.time = f.fallbackTime;
       let lat: number | null = null, lon: number | null = null, how: Photo['how'] = null;
       const timePos = ex.time != null ? positionAtTime(points, ex.time) : null;
       if (ex.lat != null && ex.lon != null && nearestOnTrack(points, { lat: ex.lat, lon: ex.lon }).d < 1500) {
@@ -143,10 +162,10 @@ export async function addPhotos(trackId: string, points: TrackPoint[], files: Fi
       } else if (timePos) {
         lat = timePos.lat; lon = timePos.lon; how = 'time'; res.time++;
       } else res.none++;
-      const s = await shrink(f);
+      const s = await shrink(blob);
       await putPhoto({
         id: crypto.randomUUID(), trackId, lat, lon, time: ex.time, how, w: s.w, h: s.h, blob: s.blob, thumb: s.thumb,
-        name: f.name, added: Date.now(),
+        name: f.name, added: Date.now(), ...(f.src ? { src: f.src } : {}),
       });
     } catch (e) {
       console.warn('foto', f.name, e);
@@ -238,6 +257,31 @@ function closeViewer() {
   if (fullUrl) { URL.revokeObjectURL(fullUrl); fullUrl = null; }
 }
 
+/** La traccia aperta nel dettaglio (se c'è). */
+export function openTrackPhotos(): { trackId: string; points: TrackPoint[] } | null {
+  return cur ? { trackId: cur.trackId, points: cur.points } : null;
+}
+
+/** Aggiunge le foto alla traccia mostrando l'avanzamento e il riepilogo; aggiorna la striscia se la traccia è aperta. */
+export async function importPhotos(trackId: string, points: TrackPoint[], files: (File | PhotoInput)[]) {
+  try {
+    const r = await addPhotos(trackId, points, files, (i, n) => D.busy(`Aggiungo le foto… ${i + 1} di ${n}`));
+    D.busy(null);
+    if (cur?.trackId === trackId) await showTrackPhotos(trackId, points);
+    const lines = [
+      r.gps ? `${r.gps} ${r.gps === 1 ? 'posizionata' : 'posizionate'} con il GPS della foto` : '',
+      r.time ? `${r.time} ${r.time === 1 ? 'posizionata' : 'posizionate'} con l'ora di scatto` : '',
+      r.none ? `<b>${r.none} senza posizione</b>: ${r.none === 1 ? 'aprila' : 'aprile'} e tocca “📍 Posiziona” (o ${r.none === 1 ? 'toglila' : 'toglile'} se non c'entra${r.none === 1 ? '' : 'no'})` : '',
+      r.failed ? `${r.failed} non ${r.failed === 1 ? 'letta' : 'lette'} (formato non supportato)` : '',
+    ].filter(Boolean);
+    if (r.none || r.failed) await D.dialog(`<h3>Foto aggiunte</h3><p>${lines.join('<br>')}</p>`, [{ id: 'ok', label: 'OK', cls: 'primary' }]);
+    else D.toast(r.gps + r.time === 1 ? 'Foto aggiunta' : `${r.gps + r.time} foto aggiunte`);
+  } catch (err: any) {
+    D.busy(null);
+    D.toast(`Errore: ${err?.message ?? err}`);
+  }
+}
+
 export function initPhotos(deps: Deps) {
   D = deps;
   $('dPhotos').addEventListener('click', (e) => {
@@ -249,23 +293,7 @@ export function initPhotos(deps: Deps) {
     const files = Array.from(input.files ?? []);
     input.value = '';
     if (!files.length || !cur) return;
-    const c = cur;
-    try {
-      const r = await addPhotos(c.trackId, c.points, files, (i, n) => D.busy(`Aggiungo le foto… ${i + 1} di ${n}`));
-      D.busy(null);
-      await showTrackPhotos(c.trackId, c.points);
-      const lines = [
-        r.gps ? `${r.gps} ${r.gps === 1 ? 'posizionata' : 'posizionate'} con il GPS della foto` : '',
-        r.time ? `${r.time} ${r.time === 1 ? 'posizionata' : 'posizionate'} con l'ora di scatto` : '',
-        r.none ? `<b>${r.none} senza posizione</b>: ${r.none === 1 ? 'aprila' : 'aprile'} e tocca “📍 Posiziona” (o ${r.none === 1 ? 'toglila' : 'toglile'} se non c'entra${r.none === 1 ? '' : 'no'})` : '',
-        r.failed ? `${r.failed} non ${r.failed === 1 ? 'letta' : 'lette'} (formato non supportato)` : '',
-      ].filter(Boolean);
-      if (r.none || r.failed) await D.dialog(`<h3>Foto aggiunte</h3><p>${lines.join('<br>')}</p>`, [{ id: 'ok', label: 'OK', cls: 'primary' }]);
-      else D.toast(r.gps + r.time === 1 ? 'Foto aggiunta' : `${r.gps + r.time} foto aggiunte`);
-    } catch (err: any) {
-      D.busy(null);
-      D.toast(`Errore: ${err?.message ?? err}`);
-    }
+    await importPhotos(cur.trackId, cur.points, files);
   });
 
   $('pvClose').addEventListener('click', () => {
