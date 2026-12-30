@@ -29,7 +29,7 @@ import { deleteArea, downloadArea, estimate, listAreas, saveArea, type Area, typ
 import type { User } from 'firebase/auth';
 import { avatarFromFile, getProfile, initials, loadProfile, onProfile, saveProfile } from './profile';
 import { feed as groupFeed, groupOpened, initGroups } from './groupUI';
-import { initChallenges } from './challenges';
+import { closeChallenges, initChallenges, openChallenges } from './challenges';
 import { hideTrackPhotos, initPhotos, photosForFlyover, showTrackPhotos } from './photos';
 import { initTripPhotos, offerTripPhotos, updateTripPhotosButton } from './tripPhotos';
 import { deletePhotosOf, listPhotos } from './db';
@@ -132,14 +132,35 @@ chk3d.addEventListener('change', () => map.setTerrain(chk3d.checked ? { source: 
 
 // ---------------- schede ----------------
 type Tab = 'rec' | 'list' | 'detail' | 'diary' | 'edit' | 'offline' | 'plan' | 'route' | 'planedit' | 'group' | 'account';
-const TAB_GROUP: Record<Tab, string> = { rec: 'rec', list: 'list', detail: 'list', edit: 'list', diary: 'diary', offline: 'offline', plan: 'plan', route: 'plan', planedit: 'plan', group: '', account: '' };
-/** Scheda principale da cui si è aperto un pannello laterale (amici, profilo). */
+const TAB_GROUP: Record<Tab, string> = { rec: 'rec', list: 'list', detail: 'list', edit: 'list', diary: 'diary', offline: '', plan: 'plan', route: 'plan', planedit: 'plan', group: '', account: '' };
+/** Scheda principale attiva (la barra in basso). */
 let mainTab: Tab = 'rec';
-function backFromSide() { showTab(mainTab); }
+let shownTab: Tab = 'rec';
+const paintTabbar = () => document.querySelectorAll<HTMLButtonElement>('#tabbar button').forEach((b) =>
+  b.classList.toggle('active', challengesOpen() ? b.dataset.tab === 'challenges' : b.dataset.tab === (TAB_GROUP[shownTab] || '')));
+const challengesOpen = () => { const p = document.getElementById('chPage'); return !!p && !p.classList.contains('hidden'); };
+// Tasto indietro di Android: fuori dalla mappa c'è una voce in cronologia; "indietro" torna alla mappa pulita
+let tabHist = false;
+let skipTabPop = false;
+// ricaricando la pagina resta lo stato della voce corrente: si riparte dalla mappa
+if ((history.state as { treed?: string } | null)?.treed) history.replaceState(null, '');
+function syncTabHistory(tab: Tab) {
+  if (tab !== 'rec' && !tabHist) { history.pushState({ treed: 'tab' }, ''); tabHist = true; }
+  else if (tab === 'rec' && tabHist) { tabHist = false; skipTabPop = true; history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (skipTabPop) { skipTabPop = false; return; }
+  if ((history.state as { treed?: string } | null)?.treed) return; // ancora dentro un livello (es. le Sfide)
+  if (tabHist) { tabHist = false; showTab('rec'); }
+});
 function showTab(tab: Tab) {
   if (TAB_GROUP[tab]) mainTab = TAB_GROUP[tab] as Tab;
+  shownTab = tab;
   for (const t of Object.keys(TAB_GROUP)) $(`panel-${t}`).classList.toggle('hidden', t !== tab);
-  document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === TAB_GROUP[tab]));
+  document.body.classList.toggle('home', tab === 'rec');
+  document.body.classList.toggle('tall-sheet', tab === 'diary' || tab === 'account' || tab === 'group' || tab === 'offline');
+  paintTabbar();
+  syncTabHistory(tab);
   navOnTab(tab);
   if (tab === 'list') refreshList();
   if (tab === 'diary') refreshDiary();
@@ -148,9 +169,35 @@ function showTab(tab: Tab) {
   if (tab !== 'edit') mapReady.then(() => setTrim(map, null));
   setSheetCollapsed(false);
 }
-document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
-  b.addEventListener('click', () => showTab(b.dataset.tab as Tab)),
+document.querySelectorAll<HTMLButtonElement>('#tabbar button').forEach((b) =>
+  b.addEventListener('click', () => {
+    if (b.dataset.tab === 'challenges') { openChallenges(); paintTabbar(); return; }
+    if (challengesOpen()) closeChallenges();
+    showTab(b.dataset.tab as Tab);
+  }),
 );
+document.body.classList.add('home');
+// la pagina Sfide si chiude da sola (indietro): la barra torna sulla scheda giusta
+{
+  const watch = () => {
+    const p = document.getElementById('chPage');
+    if (!p) return false;
+    new MutationObserver(paintTabbar).observe(p, { attributes: true, attributeFilter: ['class'] });
+    return true;
+  };
+  if (!watch()) { const mo = new MutationObserver(() => { if (watch()) { mo.disconnect(); paintTabbar(); } }); mo.observe(document.body, { childList: true }); }
+}
+// altezza di quello che sta in basso (barra, pannello, card della registrazione): i pulsanti sulla mappa stanno sopra
+{
+  const bar = $('tabbar'), card = $('recCard');
+  const dock = () => {
+    const h = bar.offsetHeight + Math.max(sheet.offsetHeight, card.offsetHeight);
+    document.body.style.setProperty('--dock-h', `${h}px`);
+    document.body.style.setProperty('--tabbar-h', `${bar.offsetHeight}px`);
+  };
+  const ro = new ResizeObserver(dock);
+  [bar, card, sheet].forEach((e) => ro.observe(e));
+}
 
 // ---------------- posizione / segui ----------------
 let following = false;
@@ -210,6 +257,7 @@ let recTimer: number | undefined;
 
 function updateRecUI() {
   const s = recorder.state;
+  document.body.classList.toggle('recording', s !== 'idle');
   $('btnStart').classList.toggle('hidden', s !== 'idle');
   $('btnPause').classList.toggle('hidden', s !== 'rec');
   $('btnResume').classList.toggle('hidden', s !== 'paused');
@@ -273,6 +321,11 @@ async function startRecording(resume?: Awaited<ReturnType<typeof Recorder.pendin
   const btn = $<HTMLButtonElement>('btnStart');
   btn.disabled = true;
   try {
+    // web/iPhone: la prima volta spiega di tenere lo schermo acceso
+    if (!resume && !Capacitor.isNativePlatform() && !localStorage.getItem('screenTipShown')) {
+      localStorage.setItem('screenTipShown', '1');
+      await showTips();
+    }
     await mapReady;
     await recorder.start(resume);
   } catch (e: any) {
@@ -818,9 +871,44 @@ function paintAccountPanel() {
     (s.state === 'error' ? `<br><span style="color:var(--danger-text, #ff8a8d)">Errore: ${escapeHtml(s.error ?? '')}</span>` : '');
 }
 
+// ---------------- profilo: punto unico (profilo, amici, offline, impostazioni, info) ----------------
+function paintHub() {
+  const avail = accountAvailable();
+  $('accSignin').classList.toggle('hidden', !avail || !!accUser);
+  $('accProfile').classList.toggle('hidden', !accUser);
+  $('accAccount').classList.toggle('hidden', !accUser);
+  $('hubGroup').classList.toggle('hidden', !avail);
+  $('btnLive').classList.toggle('hidden', !avail);
+  $('hubGroupCount').textContent = $('grCount').textContent;
+}
+$('btnAccount').addEventListener('click', () => {
+  if (shownTab === 'account') { showTab('rec'); return; }
+  showTab('account');
+  paintHub();
+  paintAccountPanel();
+});
+$('btnAccBack').addEventListener('click', () => showTab('rec'));
+$('btnHubSignin').addEventListener('click', () => doSignIn());
+$('hubGroup').addEventListener('click', () => $('btnGroup').click());
+$('hubOffline').addEventListener('click', () => showTab('offline'));
+$('btnOffBack').addEventListener('click', () => showTab('account'));
+$('hubTips').addEventListener('click', () => { void showTips(); });
+
+/** Consigli per registrare (la prima volta si aprono da soli, poi restano nel profilo). */
+async function showTips() {
+  const native = Capacitor.isNativePlatform();
+  const r = await dialog(`<h3>Consigli per registrare bene</h3>
+    ${native
+      ? '<p>Alcuni telefoni fermano le app in background per risparmiare batteria e la traccia si interrompe a schermo spento. Apri le impostazioni dell\'app e scegli <b>Batteria → Nessuna restrizione</b>.</p><p class="muted">Xiaomi / Redmi / POCO: attiva anche <b>Avvio automatico</b>.</p>'
+      : '<p><b>Tieni lo schermo acceso</b> e l\'app aperta: se blocchi il telefono o passi a un\'altra app la registrazione si interrompe. Mentre registri lo schermo resta acceso da solo.</p>'}
+    <p>Prima di partire aspetta qualche secondo all'aperto: il GPS diventa più preciso.</p>`,
+    native ? [{ id: 'ok', label: 'Chiudi' }, { id: 'open', label: 'Apri impostazioni', cls: 'primary' }] : [{ id: 'ok', label: 'Ho capito', cls: 'primary' }]);
+  if (r.id === 'open') recorder.openSettings();
+}
+
 (() => {
-  const btn = $('btnAccount'), icon = $('accIcon'), dot = $('accDot');
-  if (!accountAvailable()) { btn.classList.add('hidden'); $('btnGroup').classList.add('hidden'); return; }
+  const icon = $('accIcon'), dot = $('accDot');
+  if (!accountAvailable()) { paintHub(); return; }
   setAccountSwitchHandler(async () => {
     const r = await dialog(`<h3>Account diverso</h3><p>Sul telefono ci sono tracce e diario salvati con un altro account Google.</p>
       <p><b>Unisci</b>: li copia anche in questo account.<br><b>Togli dal telefono</b>: restano solo nel cloud dell'altro account.</p>`, [
@@ -835,30 +923,19 @@ function paintAccountPanel() {
     const s = getSyncStatus();
     dot.className = `sync-dot ${s.state === 'syncing' ? 'syncing' : s.state === 'error' ? 'error' : ''}`;
     dot.classList.toggle('hidden', !accUser);
-    if (!$('panel-account').classList.contains('hidden')) paintAccountPanel();
+    if (!$('panel-account').classList.contains('hidden')) { paintHub(); paintAccountPanel(); }
   };
   onUser((u) => {
     accUser = u;
     paint();
     if (u) loadProfile(u).then(paint);
-    else if (!$('panel-account').classList.contains('hidden')) showTab('rec');
+    paintHub();
   });
   onProfile(paint);
   onSyncStatus(paint);
   window.addEventListener('treed-synced', () => {
     if (!$('panel-list').classList.contains('hidden')) refreshList();
     if (!$('panel-diary').classList.contains('hidden')) refreshDiary();
-  });
-
-  btn.addEventListener('click', async () => {
-    if (!accUser) {
-      const r = await dialog(`<h3>Account</h3><p>Accedi con Google per salvare percorsi e diario nel cloud e ritrovarli su altri dispositivi (anche nella versione web per iPhone), e per vedere gli amici sulla mappa durante le gite.</p><p>L'app continua a funzionare anche senza rete: la sincronizzazione avviene quando c'è connessione.</p>`,
-        [{ id: 'no', label: 'Annulla' }, { id: 'in', label: 'Accedi con Google', cls: 'primary' }]);
-      if (r.id === 'in') await doSignIn();
-      return;
-    }
-    showTab('account');
-    paintAccountPanel();
   });
 
   const nameIn = $<HTMLInputElement>('accName');
@@ -887,7 +964,6 @@ function paintAccountPanel() {
     if (!accUser) return;
     await saveProfile(accUser, { ...getProfile(accUser), photo: accUser.photoURL, googlePhoto: true }).catch(() => {});
   });
-  $('btnAccBack').addEventListener('click', backFromSide);
   $('btnAccSync').addEventListener('click', async () => {
     await syncNow();
     const st = getSyncStatus();
@@ -902,7 +978,7 @@ function paintAccountPanel() {
 
 // ---------------- amici in gita ----------------
 $('btnGroup').addEventListener('click', () => { showTab('group'); groupOpened(); });
-$('btnGroupBack').addEventListener('click', backFromSide);
+$('btnGroupBack').addEventListener('click', () => showTab('account'));
 initGroups({
   map, sheet, dialog, toast, busy, escapeHtml,
   signIn: doSignIn,

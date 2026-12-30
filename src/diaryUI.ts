@@ -1,5 +1,5 @@
 // Interfaccia del diario: elenco filtrabile, modifica delle voci, pagina statistiche.
-import { deleteJournal, listJournal, listTracks, putJournal } from './db';
+import { deleteJournal, getTrack, listJournal, listPhotos, listTracks, putJournal } from './db';
 import {
   applyFilter, entryFromTrack, labelsFor, numbersFromTrack, records, series, toCsv, totals, yearsOf,
   type Filter, type JournalEntry, type Metric,
@@ -107,25 +107,115 @@ function renderPanel() {
   const list = applyFilter(entries, filter);
   const t = totals(list);
   const L = labelsFor(filter.act);
-  $('jTotals').innerHTML = tiles([
-    ['Uscite', String(t.count)],
-    [L.km, fmtInt(t.distance / 1000)],
-    [L.gain, `${fmtInt(t.gain)}<small> m</small>`],
-    [L.time, fmtHours(t.movingTime)],
-  ]);
+  const per = $<HTMLSelectElement>('fPeriod');
+  const perLabel = per.selectedOptions[0]?.textContent ?? 'Tutto';
+  // card riepilogo del periodo: pochi numeri grandi
+  $('jTotals').innerHTML = `<div class="sum-head"><span>${esc(perLabel === 'Tutto' ? 'Da sempre' : perLabel)}</span><b>${t.count} ${t.count === 1 ? 'uscita' : 'uscite'}</b></div>
+    <div class="sum-nums">
+      <div><b>${fmtInt(t.distance / 1000)}</b><small>${L.km}</small></div>
+      <div><b>${fmtInt(t.gain)}</b><small>${L.gain} (m)</small></div>
+      <div><b>${fmtHours(t.movingTime)}</b><small>${L.time}</small></div>
+    </div>`;
+  $('jFun').innerHTML = funFacts(list, filter.act === 'ski').map(([ico, txt]) => `<div class="fun-card"><span class="fun-ico">${ico}</span><span>${txt}</span></div>`).join('');
   const ul = $('journalList');
   if (!list.length) {
     ul.innerHTML = `<li class="empty">${entries.length ? 'Nessuna uscita con questi filtri.' : 'Il diario è vuoto. Le escursioni salvate compaiono qui; puoi anche aggiungerle a mano.'}</li>`;
     return;
   }
-  ul.innerHTML = list.map((e) => `
-    <li data-id="${e.id}">
-      <b>${ACT[actOf(e)].icon} ${esc(e.name)}${e.trackId ? '<span class="badge">traccia</span>' : ''}</b>
-      <span class="entry-sub">${entrySub(e)}</span>
-      ${e.notes ? `<span class="entry-notes">${esc(e.notes.slice(0, 120))}</span>` : ''}
-    </li>`).join('');
+  ul.innerHTML = list.map((e) => {
+    const a = actOf(e);
+    const ski = a === 'ski';
+    return `
+    <li data-id="${e.id}" class="diary-card act-${a}">
+      <div class="dc-art"${e.trackId ? ` data-track="${e.trackId}"` : ''}>${sparkCache.get(e.trackId ?? '') ?? `<span class="dc-ico">${ACT[a].icon}</span>`}</div>
+      <div class="dc-main">
+        <div class="dc-top"><span class="act-badge">${ACT[a].label}</span><span class="dc-date">${fmtDate(e.date)}</span></div>
+        <b class="dc-name">${esc(e.name)}</b>
+        <div class="dc-nums"><span><b>${fmtKm(e.distance).replace(' km', '')}</b> km</span><span><b>${fmtInt(e.gain)}</b> m ${ski ? 'D−' : 'D+'}</span>${e.movingTime ? `<span>${fmtHours(e.movingTime)}</span>` : ''}</div>
+        ${e.notes ? `<span class="entry-notes">${esc(e.notes.slice(0, 120))}</span>` : ''}
+        ${e.trackId ? `<div class="dc-photos" data-photos="${e.trackId}"></div>` : ''}
+      </div>
+    </li>`;
+  }).join('');
   ul.querySelectorAll<HTMLLIElement>('li[data-id]').forEach((li) =>
     li.addEventListener('click', () => editEntry(entries.find((e) => e.id === li.dataset.id)!)));
+  void fillArt(ul);
+}
+
+// ---------------- card: mini traccia e foto (calcolate una volta, poi in memoria) ----------------
+const sparkCache = new Map<string, string>();
+const photoCache = new Map<string, string[]>();
+let artRun = 0;
+async function fillArt(ul: HTMLElement) {
+  const run = ++artRun;
+  const arts = [...ul.querySelectorAll<HTMLElement>('.dc-art[data-track]')].slice(0, 40);
+  for (const el of arts) {
+    if (run !== artRun) return;
+    const id = el.dataset.track!;
+    if (!sparkCache.has(id)) {
+      const tr = await getTrack(id).catch(() => null);
+      sparkCache.set(id, tr ? sparkSvg(tr.points) : '');
+    }
+    const svg = sparkCache.get(id);
+    if (svg) el.innerHTML = svg;
+    const box = ul.querySelector<HTMLElement>(`[data-photos="${id}"]`);
+    if (box) {
+      if (!photoCache.has(id)) {
+        const ph = await listPhotos(id).catch(() => []);
+        photoCache.set(id, ph.slice(0, 4).map((p) => URL.createObjectURL(p.thumb)));
+      }
+      box.innerHTML = photoCache.get(id)!.map((u) => `<span style="background-image:url(${u})"></span>`).join('');
+    }
+  }
+}
+/** Disegno della traccia vista dall'alto (pochi punti, SVG). */
+function sparkSvg(pts: { lat: number; lon: number }[]): string {
+  if (pts.length < 2) return '';
+  const step = Math.max(1, Math.floor(pts.length / 60));
+  const sel = pts.filter((_, i) => i % step === 0);
+  const k = Math.cos((sel[0].lat * Math.PI) / 180);
+  const xs = sel.map((p) => p.lon * k), ys = sel.map((p) => -p.lat);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const span = Math.max(x1 - x0, y1 - y0) || 1e-6;
+  const S = 56, P = 6;
+  const ox = (S - ((x1 - x0) / span) * (S - 2 * P)) / 2, oy = (S - ((y1 - y0) / span) * (S - 2 * P)) / 2;
+  const d = sel.map((_, i) => `${i ? 'L' : 'M'}${(ox + ((xs[i] - x0) / span) * (S - 2 * P)).toFixed(1)} ${(oy + ((ys[i] - y0) / span) * (S - 2 * P)).toFixed(1)}`).join('');
+  const last = d.match(/[ML]([\d.]+) ([\d.]+)$/)!;
+  const first = d.match(/^M([\d.]+) ([\d.]+)/)!;
+  return `<svg viewBox="0 0 ${S} ${S}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<circle cx="${first[1]}" cy="${first[2]}" r="3" class="dc-start"/><circle cx="${last[1]}" cy="${last[2]}" r="3" class="dc-end"/></svg>`;
+}
+
+// ---------------- curiosità calcolate dai dati ----------------
+function funFacts(list: JournalEntry[], ski: boolean): [string, string][] {
+  if (!list.length) return [];
+  const out: [string, string][] = [];
+  const t = totals(list);
+  if (t.gain > 0) {
+    const eiffel = t.gain / 330, everest = (t.gain / 8849) * 100;
+    out.push(['🗼', everest >= 100
+      ? `Hai ${ski ? 'sciato' : 'salito'} <b>${(everest / 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })} volte l'Everest</b>`
+      : `Hai ${ski ? 'sciato in discesa' : 'salito'} <b>${eiffel.toLocaleString('it-IT', { maximumFractionDigits: eiffel < 10 ? 1 : 0 })} volte la Torre Eiffel</b> (${everest.toLocaleString('it-IT', { maximumFractionDigits: 0 })}% dell'Everest)`]);
+  }
+  const longest = list.reduce((a, b) => (b.distance > a.distance ? b : a));
+  if (longest.distance > 0) out.push(['📏', `L'uscita più lunga: <b>${esc(longest.name)}</b>, ${fmtKm(longest.distance)}`]);
+  // settimane di fila con almeno un'uscita (fino a questa o alla scorsa settimana)
+  const wk = (d: number) => Math.floor((d / 86_400_000 + 3) / 7);
+  const weeks = new Set(list.map((e) => wk(e.date)));
+  let w = wk(Date.now());
+  if (!weeks.has(w)) w--;
+  let streak = 0;
+  while (weeks.has(w)) { streak++; w--; }
+  if (streak >= 2) out.push(['🔥', `<b>${streak} settimane di fila</b> con almeno un'uscita`]);
+  // mese record per km
+  const months = new Map<string, number>();
+  for (const e of list) { const d = new Date(e.date); const k = `${d.getFullYear()}-${d.getMonth()}`; months.set(k, (months.get(k) ?? 0) + e.distance); }
+  if (months.size > 1) {
+    const [k, v] = [...months].reduce((a, b) => (b[1] > a[1] ? b : a));
+    const [y, m] = k.split('-').map(Number);
+    out.push(['🏆', `Mese record: <b>${new Date(y, m, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</b>, ${fmtKm(v)}`]);
+  }
+  return out;
 }
 
 function entrySub(e: JournalEntry) {
