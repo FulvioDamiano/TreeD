@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TreeD icona, proposta 2b: il sentiero a tornanti disegna l'abete (la traccia È l'albero); palette: verde montagna + albero bianco + traccia gialla.
+     GENERATO da scripts/icons/design-trees.mjs. Master 108x108 (griglia icona adattiva Android),
+     zona sicura: cerchio r=33 attorno a (54,54). Solo <path> nel gruppo foreground (vedi make-icons.mjs). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#1E6B45"/>
+      <stop offset="1" stop-color="#134A30"/>
+    </linearGradient>
+  </defs>
+  <rect id="background" x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+  <g id="foreground">
+    <path d="M54,22L46,32L61,35L40,46L67,49L33,61L75,65" fill="none" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M54,64V80" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M49.8,20a4.2,4.2 0 1,0 8.4,0a4.2,4.2 0 1,0 -8.4,0z" fill="#FBBF24"/>
+  </g>
+</svg>

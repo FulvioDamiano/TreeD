@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TreeD icona, proposta 1a: abete geometrico deciso a tre piani + traccia che parte dalla base; palette: blu notte + albero chiaro + traccia ambra.
+     GENERATO da scripts/icons/design-trees.mjs. Master 108x108 (griglia icona adattiva Android),
+     zona sicura: cerchio r=33 attorno a (54,54). Solo <path> nel gruppo foreground (vedi make-icons.mjs). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#1B2D4A"/>
+      <stop offset="1" stop-color="#0E1A2E"/>
+    </linearGradient>
+  </defs>
+  <rect id="background" x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+  <g id="foreground">
+    <path d="M50,22L62,40L56,40L67,54L60,54L72,68L28,68L40,54L33,54L44,40L38,40Z" fill="#EAF2F4" stroke="#EAF2F4" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M46,68h8v8h-8z" fill="#EAF2F4"/>
+    <path d="M50,80C60,84 70,81 77,72" fill="none" stroke="#F59E0B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M73.9,71.5a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z" fill="#F59E0B"/>
+  </g>
+</svg>
