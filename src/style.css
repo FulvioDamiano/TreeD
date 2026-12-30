@@ -752,3 +752,5 @@ body.recording.home .rec-card { display: block; }
 #panel-diary .diary-actions { grid-template-columns: 1fr 1fr; margin: 8px 0 4px; }
 #panel-diary .diary-actions .btn { color: var(--muted); font-weight: 600; }
 body.tall-sheet .fab { display: none; }
+.track-list li.list-more { background: none; padding: 2px 0; min-height: 0; cursor: default; }
+.track-list li.list-more::after { display: none; }

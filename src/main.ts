@@ -439,10 +439,13 @@ async function refreshList() {
     ul.innerHTML = '<li class="empty">Nessun percorso. Registrane uno o importa un GPX.</li>';
     return;
   }
-  ul.innerHTML = tracks
+  const more = tracks.length - 2;
+  ul.innerHTML = tracks.slice(0, 2)
     .map((t) => `<li data-id="${t.id}"><b>${escapeHtml(t.name)}</b><span>${fmtDate(t.created)} · ${fmtDist(t.stats.distance)} · D+ ${Math.round(t.stats.gain)} m${t.stats.duration ? ' · ' + fmtDur(t.stats.duration) : ''}</span></li>`)
-    .join('');
+    .join('') +
+    (more > 0 ? `<li class="list-more"><button class="btn ghost block" id="listToDiary">Vedi tutte nel Diario (${tracks.length})</button></li>` : '');
   ul.querySelectorAll<HTMLLIElement>('li[data-id]').forEach((li) => li.addEventListener('click', () => openTrack(li.dataset.id!)));
+  document.getElementById('listToDiary')?.addEventListener('click', () => showTab('diary'));
 }
 
 // ---------------- dettaglio ----------------
