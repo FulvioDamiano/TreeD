@@ -26,7 +26,13 @@ export interface FlyPrep {
   speed: number[] | null;
   /** Per campione: peso nel tempo del video (impianti più veloci). */
   weight: number[];
+  /** Distanza della telecamera rispetto a quella standard (1). */
+  camScale: number;
 }
+
+/** Distanza della telecamera nel video: fattori rispetto alla distanza standard. */
+export const CAM_DISTANCE = { near: 0.6, mid: 1, far: 1.6 } as const;
+export type CamDistance = keyof typeof CAM_DISTANCE;
 
 export interface FrameInfo {
   progress: number; // 0..1
@@ -55,7 +61,7 @@ const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const angleLerp = (a: number, b: number, f: number) => a + ((((b - a) % 360) + 540) % 360 - 180) * f;
 
-export async function prepareFlyover(points: TrackPoint[], targetGain?: number, activity: Activity = 'trek'): Promise<FlyPrep> {
+export async function prepareFlyover(points: TrackPoint[], targetGain?: number, activity: Activity = 'trek', camScale = 1): Promise<FlyPrep> {
   const cum = cumulative(points);
   const total = cum[cum.length - 1];
   const step = Math.max(5, total / 1500);
@@ -78,7 +84,7 @@ export async function prepareFlyover(points: TrackPoint[], targetGain?: number, 
   const heading = smoothAngles(raw, K);
 
   // telecamera dietro e sopra la posizione corrente
-  const D = clamp(total * 0.06, 600, 2200);
+  const D = clamp(total * 0.06, 600, 2200) * camScale;
   const H = D * 0.45;
   const camXY = pts.map((p, i) => destination(p.lat, p.lon, heading[i] + 180, D));
 
@@ -127,6 +133,7 @@ export async function prepareFlyover(points: TrackPoint[], targetGain?: number, 
     bounds: bounds(points),
     hasTime, activity, lift, speed,
     weight: lift.map((l) => (l ? 0.2 : 1)),
+    camScale,
   };
 }
 

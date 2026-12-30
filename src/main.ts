@@ -3,9 +3,10 @@ import './style.css';
 import * as maplibregl from 'maplibre-gl';
 import { Capacitor } from '@capacitor/core';
 import {
-  bounds, computeStats, cumulative, cumulativeGain, dist, fmtDate, fmtDist, fmtDur, fmtEle, resample,
-  type TrackMeta, type TrackPoint,
+  bounds, climbOf, computeStats, cumulative, dist, fmtDate, fmtDist, fmtDur, fmtEle, keepPauses,
+  withActiveTime, type TrackMeta, type TrackPoint,
 } from './geo';
+import { autoPausePref, enrichLiveDem, maybeBatteryTip, setAutoPausePref } from './recQuality';
 import { toGpx } from './gpx';
 import { deleteTrack, getState, getTrack, listTracks, saveTrack, setState } from './db';
 import { sampleElevations } from './dem';
@@ -14,7 +15,8 @@ import {
   type LayerPrefs,
 } from './mapstyle';
 import { Recorder } from './recorder';
-import { Flyover, prepareFlyover, type FlyPrep } from './flyover';
+import { CAM_DISTANCE, Flyover, prepareFlyover, type FlyPrep } from './flyover';
+import { askVideoOptions } from './videoDialog';
 import { ACT, ACTIVITIES, actOf, guessActivity, kmh, liftRanges, statsFor, type Activity } from './activity';
 import { drawOverlay, type OverlayData } from './overlay';
 import { drawTrackProfile } from './profileChart';
@@ -29,7 +31,7 @@ import { avatarFromFile, getProfile, initials, loadProfile, onProfile, saveProfi
 import { feed as groupFeed, groupOpened, initGroups } from './groupUI';
 import { hideTrackPhotos, initPhotos, photosForFlyover, showTrackPhotos } from './photos';
 import { initTripPhotos, offerTripPhotos, updateTripPhotosButton } from './tripPhotos';
-import { deletePhotosOf } from './db';
+import { deletePhotosOf, listPhotos } from './db';
 import { initImport } from './importUI';
 import { feed as navFeed, initNav, navOnTab, navRecordingChanged, resumeNav, routeFromPoints } from './navUI';
 import { initMountain, MOUNTAIN_CREDITS } from './mountain';
@@ -76,25 +78,21 @@ function busy(msg: string | null) {
 }
 /** Finestre in coda: una seconda richiesta aspetta che la prima sia chiusa (prima la sostituiva, bloccandola). */
 let dialogQueue: Promise<unknown> = Promise.resolve();
-let dialogWaiting = 0;
-function dialog(html: string, buttons: { id: string; label: string; cls?: string }[]): Promise<{ id: string; box: HTMLElement }> {
-  // nessuna finestra aperta né in coda: mostrala subito (in modo sincrono), così chi aggancia
-  // eventi ai campi subito dopo la chiamata (askTrackInfo, zona offline) li trova già nel DOM
-  if (!dialogWaiting && $('dialog').classList.contains('hidden')) {
-    const p = showDialog(html, buttons);
-    dialogQueue = p.catch(() => {});
-    return p;
-  }
-  dialogWaiting++;
-  const p = dialogQueue.then(() => { dialogWaiting--; return showDialog(html, buttons); });
-  dialogQueue = p.catch(() => {});
+let dialogsPending = 0;
+/** `onOpen`: chiamata quando la finestra è davvero visibile (contenuto già inserito). */
+function dialog(html: string, buttons: { id: string; label: string; cls?: string }[], onOpen?: (box: HTMLElement) => void): Promise<{ id: string; box: HTMLElement }> {
+  // nessuna finestra aperta: mostrala subito, così chi la chiama trova già il contenuto nel DOM
+  const p = dialogsPending === 0 ? showDialog(html, buttons, onOpen) : dialogQueue.then(() => showDialog(html, buttons, onOpen));
+  dialogsPending++;
+  dialogQueue = p.catch(() => {}).finally(() => { dialogsPending--; });
   return p;
 }
-function showDialog(html: string, buttons: { id: string; label: string; cls?: string }[]): Promise<{ id: string; box: HTMLElement }> {
+function showDialog(html: string, buttons: { id: string; label: string; cls?: string }[], onOpen?: (box: HTMLElement) => void): Promise<{ id: string; box: HTMLElement }> {
   const d = $('dialog');
   const box = d.querySelector('.dialog-box') as HTMLElement;
   box.innerHTML = html + `<div class="dialog-buttons">${buttons.map((b) => `<button class="btn ${b.cls ?? ''}" data-id="${b.id}">${b.label}</button>`).join('')}</div>`;
   d.classList.remove('hidden');
+  onOpen?.(box);
   (box.querySelector('input[type=text]') as HTMLInputElement | null)?.focus();
   return new Promise((res) => {
     box.querySelectorAll<HTMLButtonElement>('[data-id]').forEach((b) =>
@@ -224,6 +222,7 @@ function updateRecUI() {
   $('gpsInfo').textContent =
     s === 'idle' ? 'GPS non attivo' :
     s === 'paused' ? 'In pausa' :
+    recorder.autoPaused ? '⏸ Pausa automatica: riparte quando ti muovi' :
     lastFix ? `GPS ±${Math.round(lastFix.accuracy)} m · ${pts.length} punti` : 'In attesa del segnale GPS…';
 }
 
@@ -232,19 +231,25 @@ let liveCache = { n: 0, distance: 0, gain: 0 };
 function liveStats(pts: TrackPoint[]) {
   if (pts.length < liveCache.n) liveCache = { n: 0, distance: 0, gain: 0 };
   if (pts.length !== liveCache.n && pts.length > 1) {
+    // stesso calcolo delle statistiche salvate (quota del terreno se c'è, GPS smussato altrimenti)
     const cum = cumulative(pts);
-    const rs = resample(pts, cum, 20);
-    const { gain } = cumulativeGain(rs.map((r) => r.ele), 5);
-    liveCache = { n: pts.length, distance: cum[cum.length - 1], gain: gain[gain.length - 1] };
+    liveCache = { n: pts.length, distance: cum[cum.length - 1], gain: climbOf(pts, cum).gain };
   }
   return liveCache;
 }
+// quote del terreno aggiunte in ritardo: ricalcola
+const liveDemDone = () => { liveCache = { n: 0, distance: 0, gain: 0 }; updateRecUI(); };
+recorder.autoPause = autoPausePref();
+recorder.onAutoPause = () => { liveCache = { n: 0, distance: 0, gain: 0 }; setLive(map, recorder.points); updateRecUI(); };
+const chkAutoPause = $<HTMLInputElement>('chkAutoPause');
+chkAutoPause.checked = recorder.autoPause;
+chkAutoPause.addEventListener('change', () => { setAutoPausePref(chkAutoPause.checked); recorder.setAutoPause(chkAutoPause.checked); updateRecUI(); });
 
 recorder.onPoint = (fix, accepted) => {
   lastFix = fix;
   setMe(map, fix, fix.accuracy);
   remember({ lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, time: Date.now() });
-  if (accepted) setLive(map, recorder.points);
+  if (accepted) { setLive(map, recorder.points); enrichLiveDem(recorder.points, liveDemDone); }
   navFeed(fix);
   groupFeed(fix);
   if (following) map.easeTo({ center: [fix.lon, fix.lat], duration: 600 });
@@ -282,6 +287,7 @@ async function startRecording(resume?: Awaited<ReturnType<typeof Recorder.pendin
   map.easeTo({ pitch: 0, zoom: Math.max(map.getZoom(), 15) });
   recTimer = window.setInterval(updateRecUI, 1000);
   updateRecUI();
+  if (!resume) maybeBatteryTip(dialog, () => recorder.openSettings());
 }
 
 $('btnStart').addEventListener('click', () => startRecording());
@@ -308,7 +314,7 @@ $('btnStop').addEventListener('click', async () => {
     if (pts.length < 2) { toast('Troppo pochi punti per salvare il percorso'); await recorder.discardPersisted(); return; }
     const info = await askTrackInfo('Salva il percorso', pts, recorder.startedAt);
     const act = info?.activity ?? guessActivity(pts);
-    const id = await storeTrack(info?.name ?? `${ACT[act].name} ${fmtDate(recorder.startedAt)}`, pts, 'rec', act);
+    const id = await storeTrack(info?.name ?? `${ACT[act].name} ${fmtDate(recorder.startedAt)}`, pts, 'rec', act, recorder.activeTime);
     await recorder.discardPersisted();
     openTrack(id);
   } else await recorder.discardPersisted();
@@ -343,7 +349,7 @@ async function askTrackInfo(title: string, points: TrackPoint[], when: number, c
   return { name: input.value.trim() || auto(act), activity: act };
 }
 
-async function storeTrack(name: string, points: TrackPoint[], source: 'rec' | 'gpx', activity: Activity = 'trek'): Promise<string> {
+async function storeTrack(name: string, points: TrackPoint[], source: 'rec' | 'gpx', activity: Activity = 'trek', activeMs?: number): Promise<string> {
   busy('Calcolo quote e statistiche…');
   try {
     await enrichElevation(points);
@@ -353,7 +359,8 @@ async function storeTrack(name: string, points: TrackPoint[], source: 'rec' | 'g
       created: points[0].time ?? Date.now(),
       source,
       activity,
-      stats: statsFor(points, activity),
+      // registrazioni: durata senza le pause
+      stats: withActiveTime(statsFor(points, activity), activeMs),
     };
     await saveTrack(meta, points);
     await onTrackSaved(meta);
@@ -517,7 +524,7 @@ $('btnTrimCancel').addEventListener('click', leaveTrim);
 
 async function replacePoints(points: TrackPoint[]) {
   const c = current!;
-  c.meta.stats = statsFor(points, actOf(c.meta));
+  c.meta.stats = keepPauses(statsFor(points, actOf(c.meta)), c.meta.stats, c.points);
   await saveTrack(c.meta, points);
   await onTrackEdited(c.meta);
   await openTrack(c.meta.id);
@@ -576,7 +583,7 @@ $('btnRename').addEventListener('click', async () => {
   const actChanged = info.activity !== actOf(c.meta);
   c.meta.name = info.name;
   c.meta.activity = info.activity;
-  if (actChanged) { c.meta.stats = statsFor(c.points, info.activity); c.prep = undefined; }
+  if (actChanged) { c.meta.stats = keepPauses(statsFor(c.points, info.activity), c.meta.stats, c.points); c.prep = undefined; }
   await saveTrack(c.meta, c.points);
   await onTrackRenamed(c.meta, oldName);
   if (actChanged) { await onTrackEdited(c.meta); await openTrack(c.meta.id); }
@@ -600,11 +607,11 @@ $('btnGpx').addEventListener('click', async () => {
   if (where) toast(where);
 });
 
-async function ensurePrep(): Promise<FlyPrep | null> {
+async function ensurePrep(camScale = 1): Promise<FlyPrep | null> {
   if (!current) return null;
-  if (!current.prep) {
+  if (!current.prep || current.prep.camScale !== camScale) {
     busy('Preparo il volo 3D…');
-    try { current.prep = await prepareFlyover(current.points, current.meta.stats.gain, actOf(current.meta)); }
+    try { current.prep = await prepareFlyover(current.points, current.meta.stats.gain, actOf(current.meta), camScale); }
     finally { busy(null); }
   }
   return current.prep;
@@ -675,38 +682,28 @@ $('btnStopPlay').addEventListener('click', stopPlay);
 $('btnVideo').addEventListener('click', async () => {
   if (!current) return;
   if (!('VideoEncoder' in window)) return toast('Questo dispositivo non supporta la creazione di video (WebCodecs)');
-  const r = await dialog(`
-    <h3>Crea video 3D</h3>
-    <div class="opts">
-      <div class="opt-title">Formato</div>
-      <label><input type="radio" name="ori" value="portrait" checked /> Verticale 9:16 (storie, WhatsApp)</label>
-      <label><input type="radio" name="ori" value="landscape" /> Orizzontale 16:9 (YouTube, TV)</label>
-      <div class="opt-title">Velocità</div>
-      <label><input type="radio" name="spd" value="1" checked /> Normale</label>
-      <label><input type="radio" name="spd" value="1.7" /> Veloce (video più corto)</label>
-    </div>
-    <p>Il rendering richiede qualche minuto: tieni lo schermo acceso e l'app aperta.</p>`,
-    [{ id: 'cancel', label: 'Annulla' }, { id: 'go', label: 'Crea', cls: 'primary' }]);
-  if (r.id !== 'go') return;
-  const orientation = (r.box.querySelector('input[name=ori]:checked') as HTMLInputElement).value as 'portrait' | 'landscape';
-  const speed = parseFloat((r.box.querySelector('input[name=spd]:checked') as HTMLInputElement).value);
-
-  const prep = await ensurePrep();
-  if (!prep) return;
   const meta = current.meta;
-  const vp = await photosForFlyover(meta.id, current.points);
+  const ch = await askVideoOptions(dialog, meta.name, (await listPhotos(meta.id)).length);
+  if (!ch || current?.meta.id !== meta.id) return;
+  const { orientation, speed } = ch;
+
+  const prep = await ensurePrep(CAM_DISTANCE[ch.cam]);
+  if (!prep) return;
+  const vp = ch.photos ? await photosForFlyover(meta.id, current.points) : [];
   $('render').classList.remove('hidden');
   // codificatore video caricato solo qui (mediabunny è grande)
   const { renderVideo } = await import('./video');
   const fill = $('renderFill'), msg = $('renderMsg');
-  const handle = renderVideo($('stage'), current.points, prep, { ...overlayData(), photos: vp }, prefs, { orientation, fps: 30, speed, holds: vp.map((p) => p.progress) },
+  const handle = renderVideo($('stage'), current.points, prep, { ...overlayData(), title: ch.title, showStats: ch.stats, photos: vp }, prefs,
+    { orientation, fps: 30, speed, holds: vp.map((p) => p.progress), music: ch.music },
     (f, m) => { fill.style.width = `${(f * 100).toFixed(1)}%`; msg.textContent = m; });
   const cancelBtn = $('btnCancelRender');
   const onCancel = () => { handle.cancel(); msg.textContent = 'Annullo…'; };
   cancelBtn.addEventListener('click', onCancel);
   try {
-    const { blob, ext } = await handle.promise;
+    const { blob, ext, musicError } = await handle.promise;
     msg.textContent = 'Salvo il video…';
+    if (musicError) toast(`Video creato senza musica: ${musicError}`, 6000);
     if (!Capacitor.isNativePlatform()) {
       // nel browser il menu Condividi richiede un tocco recente: chiedilo ora
       $('render').classList.add('hidden');
@@ -738,9 +735,12 @@ $('btnVideo').addEventListener('click', async () => {
       [{ id: 'discard', label: 'Elimina', cls: 'danger' }, { id: 'save', label: 'Salva' }, { id: 'resume', label: 'Riprendi', cls: 'primary' }],
     );
     if (r.id === 'resume') await startRecording(pending);
-    else if (r.id === 'save') {
+    else if (r.id === 'save' && pending.points.length < 2) {
+      toast('Troppo pochi punti per salvare il percorso');
+      await recorder.discardPersisted();
+    } else if (r.id === 'save') {
       const act = guessActivity(pending.points);
-      const id = await storeTrack(`${ACT[act].name} ${fmtDate(pending.startedAt)}`, pending.points, 'rec', act);
+      const id = await storeTrack(`${ACT[act].name} ${fmtDate(pending.startedAt)}`, pending.points, 'rec', act, pending.activeMs);
       await recorder.discardPersisted();
       openTrack(id);
     } else await recorder.discardPersisted();

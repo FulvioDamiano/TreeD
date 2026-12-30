@@ -86,8 +86,11 @@ export interface Sample {
   d: number;
 }
 
-/** Ricampiona la traccia a passo costante (m) lungo la distanza. */
-export function resample(points: TrackPoint[], cum: number[], step: number): Sample[] {
+/** Ricampiona la traccia a passo costante (m) lungo la distanza. `eleOf`: quota da usare per ogni punto. */
+export function resample(
+  points: TrackPoint[], cum: number[], step: number,
+  eleOf: (p: TrackPoint, i: number) => number | null = elevationOf,
+): Sample[] {
   const total = cum[cum.length - 1] ?? 0;
   const n = Math.max(2, Math.floor(total / step) + 1);
   const out: Sample[] = [];
@@ -98,7 +101,7 @@ export function resample(points: TrackPoint[], cum: number[], step: number): Sam
     const a = points[j], b = points[Math.min(j + 1, points.length - 1)];
     const seg = cum[Math.min(j + 1, cum.length - 1)] - cum[j];
     const f = seg > 0 ? Math.min(1, Math.max(0, (d - cum[j]) / seg)) : 0;
-    const ea = elevationOf(a), eb = elevationOf(b);
+    const ea = eleOf(a, j), eb = eleOf(b, Math.min(j + 1, points.length - 1));
     out.push({
       lat: a.lat + (b.lat - a.lat) * f,
       lon: a.lon + (b.lon - a.lon) * f,
@@ -126,23 +129,133 @@ export function cumulativeGain(eles: (number | null)[], threshold = 3): { gain: 
   return { gain, loss: l };
 }
 
+// ---- quote e dislivello ----
+// Il GPS del telefono sbaglia la quota anche di 10–20 m da un punto all'altro: sommando
+// le oscillazioni il dislivello cresce a vuoto (il difetto più segnalato delle app GPS).
+// Quindi: quota del terreno (DEM) se c'è per quasi tutti i punti, altrimenti quota GPS
+// smussata. Mai mescolate punto per punto (il GPS è riferito all'ellissoide: decine di
+// metri di differenza col DEM producono salti finti). Stessa funzione dal vivo e al
+// salvataggio, così i numeri non cambiano dopo aver salvato.
+
+/** Passo di ricampionamento (m) e soglie di isteresi per il dislivello. */
+const CLIMB_STEP = 20;
+const CLIMB_THRESHOLD = { dem: 3, gps: 4 } as const;
+
+export type EleSource = 'dem' | 'gps' | null;
+
+/** Quote "affidabili" per punto (stessa fonte per tutta la traccia) e fonte usata. */
+export function trackElevations(points: TrackPoint[]): { eles: (number | null)[]; source: EleSource } {
+  const n = points.length;
+  const nDem = points.reduce((c, p) => c + (p.dem != null ? 1 : 0), 0);
+  const nGps = points.reduce((c, p) => c + (p.ele != null ? 1 : 0), 0);
+  if (!n || (nDem === 0 && nGps === 0)) return { eles: points.map(() => null), source: null };
+  if (nDem >= n * 0.8 || nDem >= nGps) return { eles: fillGaps(points.map((p) => p.dem ?? null)), source: 'dem' };
+  return { eles: points.map((p) => p.ele ?? null), source: 'gps' };
+}
+
+/** Riempie i buchi (null) interpolando linearmente tra i valori vicini. */
+function fillGaps(a: (number | null)[]): (number | null)[] {
+  const out = a.slice();
+  let prev = -1;
+  for (let i = 0; i <= out.length; i++) {
+    if (i < out.length && out[i] == null) continue;
+    if (i - prev > 1) {
+      for (let k = prev + 1; k < i; k++) {
+        if (prev < 0) out[k] = i < out.length ? out[i] : null;
+        else if (i >= out.length) out[k] = out[prev];
+        else out[k] = out[prev]! + ((out[i]! - out[prev]!) * (k - prev)) / (i - prev);
+      }
+    }
+    prev = i;
+  }
+  return out;
+}
+
+/** Media mobile (finestra ±k) che ignora i null. */
+function smooth(a: (number | null)[], k: number): (number | null)[] {
+  return a.map((v, i) => {
+    if (v == null) return null;
+    let s = 0, c = 0;
+    for (let j = Math.max(0, i - k); j <= Math.min(a.length - 1, i + k); j++) {
+      const x = a[j];
+      if (x != null) { s += x; c++; }
+    }
+    return s / c;
+  });
+}
+
+export interface Climb {
+  gain: number;
+  loss: number;
+  minEle: number | null;
+  maxEle: number | null;
+  source: EleSource;
+  /** Quote ricampionate a passo costante (già smussate se da GPS). */
+  samples: (number | null)[];
+}
+
+/** Salita, discesa e quote min/max di una traccia (vedi nota sopra). */
+export function climbOf(points: TrackPoint[], cum = cumulative(points)): Climb {
+  const { eles, source } = trackElevations(points);
+  if (points.length < 2 || source == null) return { gain: 0, loss: 0, minEle: null, maxEle: null, source, samples: [] };
+  let samples = resample(points, cum, CLIMB_STEP, (_, i) => eles[i]).map((s) => s.ele);
+  // GPS: media mobile su ~100 m, poi isteresi; il DEM è già liscio
+  if (source === 'gps') samples = smooth(samples, 2);
+  const { gain, loss } = cumulativeGain(samples, CLIMB_THRESHOLD[source]);
+  const valid = samples.filter((e): e is number => e != null);
+  return {
+    gain: gain[gain.length - 1] ?? 0,
+    loss,
+    minEle: valid.length ? Math.min(...valid) : null,
+    maxEle: valid.length ? Math.max(...valid) : null,
+    source,
+    samples,
+  };
+}
+
+/**
+ * Durata "attiva" (pause escluse) da usare al posto dell'orologio da parete quando
+ * la registrazione la conosce. Il tempo in movimento non può superarla.
+ */
+export function withActiveTime(s: TrackStats, activeMs: number | null | undefined): TrackStats {
+  if (activeMs == null || !(activeMs > 0)) return s;
+  const duration = s.duration != null ? Math.min(s.duration, activeMs) : activeMs;
+  return { ...s, duration, movingTime: s.movingTime != null ? Math.min(s.movingTime, duration) : s.movingTime };
+}
+
+/** Durata da orologio (primo → ultimo punto), ms. */
+export function wallTime(points: TrackPoint[]): number | null {
+  const t0 = points[0]?.time, t1 = points[points.length - 1]?.time;
+  return t0 != null && t1 != null ? t1 - t0 : null;
+}
+
+/**
+ * Ricalcolo delle statistiche (taglio, cambio attività): le pause della registrazione
+ * non si vedono dai punti, quindi si riporta la differenza tra orologio e durata salvata.
+ * Il risultato non scende mai sotto il tempo in movimento.
+ */
+export function keepPauses(s: TrackStats, prev: TrackStats, prevPoints: TrackPoint[]): TrackStats {
+  const wall = wallTime(prevPoints);
+  if (wall == null || prev.duration == null || s.duration == null) return s;
+  const paused = wall - prev.duration;
+  if (paused < 1000) return s;
+  return withActiveTime(s, Math.max(s.movingTime ?? 0, s.duration - paused));
+}
+
 export function computeStats(points: TrackPoint[]): TrackStats {
   if (points.length < 2) {
     return { distance: 0, gain: 0, loss: 0, minEle: null, maxEle: null, duration: null, movingTime: null };
   }
   const cum = cumulative(points);
   const distance = cum[cum.length - 1];
-  const rs = resample(points, cum, 20);
-  const eles = rs.map((s) => s.ele);
-  const { gain, loss } = cumulativeGain(eles);
-  const valid = eles.filter((e): e is number => e != null);
+  const c = climbOf(points, cum);
   const t0 = points[0].time, t1 = points[points.length - 1].time;
   return {
     distance,
-    gain: gain[gain.length - 1] ?? 0,
-    loss,
-    minEle: valid.length ? Math.min(...valid) : null,
-    maxEle: valid.length ? Math.max(...valid) : null,
+    gain: c.gain,
+    loss: c.loss,
+    minEle: c.minEle,
+    maxEle: c.maxEle,
     duration: t0 != null && t1 != null ? t1 - t0 : null,
     movingTime: movingTime(points),
   };
