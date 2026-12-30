@@ -10,3 +10,4 @@ condividi
 *.log
 .vscode
 android/local.properties
+.claude

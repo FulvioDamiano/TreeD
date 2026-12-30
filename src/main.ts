@@ -970,18 +970,18 @@ async function refreshAreas() {
         [{ id: 'no', label: 'Annulla' }, { id: 'yes', label: 'Elimina', cls: 'danger' }]);
       if (r.id === 'yes') { await deleteArea(a.id); showAreaOutline(null); refreshAreas(); toast('Zona eliminata'); }
     } else if (act === 'update') {
-      startDownload({ id: a.id, name: a.name, bbox: a.bbox, created: a.created, detail: a.detail });
+      startDownload({ id: a.id, name: a.name, bbox: a.bbox, created: a.created, detail: a.detail }, true);
     }
   }));
 }
 
-function startDownload(area: Parameters<typeof downloadArea>[0]) {
+function startDownload(area: Parameters<typeof downloadArea>[0], refresh = false) {
   if (dlHandle) return toast('C\'è già uno scaricamento in corso');
   if (!navigator.onLine) return toast('Serve la connessione per scaricare');
   $('dlProgress').classList.remove('hidden');
   $('btnDlView').setAttribute('disabled', '');
   const fill = $('dlFill'), msg = $('dlMsg');
-  dlHandle = downloadArea(area, (d, t) => { fill.style.width = `${(100 * d / t).toFixed(1)}%`; msg.textContent = `${area.name}: ${d} di ${t}`; });
+  dlHandle = downloadArea(area, (d, t) => { fill.style.width = `${(100 * d / t).toFixed(1)}%`; msg.textContent = `${area.name}: ${d} di ${t}`; }, { refresh });
   dlHandle.promise.then((a) => {
     toast(`“${a.name}” disponibile offline (${fmtMB(a.bytes)})`, 4000);
     showAreaOutline(a);

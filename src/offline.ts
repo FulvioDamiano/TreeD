@@ -225,9 +225,11 @@ export interface DownloadHandle {
 export function downloadArea(
   area: Omit<Area, 'bytes' | 'count' | 'updated'> & { bytes?: number },
   onProgress: (done: number, total: number) => void,
+  opts: { refresh?: boolean } = {},
 ): DownloadHandle {
   const ctrl = new AbortController();
   const promise = (async (): Promise<Area> => {
+    const existed = (await listAreas()).some((a) => a.id === area.id);
     // versione attuale dei riquadri vettoriali
     const tj = json(await cachedFetch(OFM_TILEJSON));
     const vecTpl: string = tj.tiles[0];
@@ -252,7 +254,19 @@ export function downloadArea(
     for (const suf of ['.json', '.png', '@2x.json', '@2x.png']) jobs.push({ url: sprite + suf, key: '' });
     jobs.forEach((j) => { if (!j.key) j.key = keyOf(j.url); });
 
-    let doneN = 0, bytes = 0, failed = 0, idx = 0;
+    // chiavi registrate PRIMA di scaricare: se si annulla, i riquadri già salvati restano
+    // rintracciabili (e cancellabili) invece di diventare orfani
+    const db = await open();
+    const prevKeys = existed
+      ? (await req(db.transaction('areaKeys').objectStore('areaKeys').get(area.id) as IDBRequest<string[] | undefined>)) ?? []
+      : [];
+    {
+      const t0 = db.transaction('areaKeys', 'readwrite');
+      t0.objectStore('areaKeys').put([...new Set([...prevKeys, ...jobs.map((j) => j.key)])], area.id);
+      await done(t0);
+    }
+
+    let doneN = 0, bytes = 0, failed = 0, idx = 0, quota = false;
     const total = jobs.length;
     onProgress(0, total);
     await Promise.all(Array.from({ length: 8 }, async () => {
@@ -260,11 +274,14 @@ export function downloadArea(
         if (ctrl.signal.aborted) throw new Error('cancelled');
         const j = jobs[idx++];
         try {
-          let buf = isTile(j.key) ? await getBlob(j.key) : undefined;
+          // "Aggiorna": riscarica le mappe (cambiano), non il rilievo (non cambia)
+          const reuse = isTile(j.key) && !(opts.refresh && j.key.startsWith('ofm/'));
+          let buf = reuse ? await getBlob(j.key) : undefined;
           if (!buf) { buf = await fetchBuf(j.url, ctrl.signal); await putBlob(j.key, buf); }
           bytes += buf.byteLength;
         } catch (e: any) {
           if (ctrl.signal.aborted) throw new Error('cancelled');
+          if (e?.name === 'QuotaExceededError') { quota = true; ctrl.abort(); throw new Error('quota'); }
           failed++; // es. riquadro di solo mare: si continua
         }
         doneN++;
@@ -273,14 +290,18 @@ export function downloadArea(
     }));
     if (failed > total * 0.2) throw new Error(`Troppi riquadri non scaricati (${failed}). Controlla la connessione e riprova.`);
 
-    const db = await open();
     const t = db.transaction('areaKeys', 'readwrite');
     t.objectStore('areaKeys').put(jobs.map((j) => j.key), area.id);
     await done(t);
     const full: Area = { ...area, bytes, count: total, updated: Date.now() };
     await saveArea(full);
     return full;
-  })();
+  })().catch(async (e: any) => {
+    // zona nuova non completata: libera i riquadri non usati da altre zone
+    if (!(await listAreas()).some((a) => a.id === area.id)) await deleteArea(area.id).catch(() => {});
+    if (e?.message === 'quota' || e?.name === 'QuotaExceededError') throw new Error('Spazio esaurito sul telefono: elimina qualche zona offline o scegli un dettaglio minore.');
+    throw e;
+  });
   return { promise, cancel: () => ctrl.abort() };
 }
 
