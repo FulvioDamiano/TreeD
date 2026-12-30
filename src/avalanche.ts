@@ -46,7 +46,7 @@ const PROBLEM: Record<string, string> = {
 };
 const EUREGIO = /^(AT-07|IT-32-BZ|IT-32-TN)/;
 const PROVIDER: Record<string, string> = {
-  'IT-21': 'AINEVA · Piemonte', 'IT-23': "AINEVA · Valle d'Aosta", 'IT-25': 'AINEVA · Lombardia',
+  'IT-21': 'ARPA Piemonte', 'IT-23': "AINEVA · Valle d'Aosta", 'IT-25': 'AINEVA · Lombardia',
   'IT-34': 'AINEVA · Veneto', 'IT-36': 'AINEVA · Friuli Venezia Giulia',
 };
 export const AINEVA_URL = 'https://bollettini.aineva.it/';
@@ -136,7 +136,9 @@ export async function avalancheAt(p: LatLon, t = Date.now()): Promise<AvaInfo> {
   if (!id) return { status: 'outside', url: AINEVA_URL };
   const euregio = EUREGIO.test(id);
   const prefix = id.split('-').slice(0, 2).join('-');
-  const url = euregio ? `https://valanghe.report/bulletin/${date}` : `${AINEVA_URL}bulletin/${date}`;
+  // Piemonte: il bollettino è di ARPA Piemonte, testo completo in italiano solo sul suo sito
+  const url = euregio ? `https://valanghe.report/bulletin/${date}`
+    : id.startsWith('IT-21') ? 'https://www.arpa.piemonte.it/bollettino/pericolo-valanghe' : `${AINEVA_URL}bulletin/${date}`;
   const provider = euregio ? 'Euregio Tirolo–Alto Adige–Trentino' : PROVIDER[prefix] ?? 'AINEVA';
   const src = euregio
     ? `https://static.avalanche.report/bulletins/${date}/${date}_EUREGIO_it_CAAMLv6.json`
