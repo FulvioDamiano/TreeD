@@ -69,6 +69,8 @@ export interface OverlayData {
   summary?: string;
   /** Foto da mostrare nelle soste (stesso ordine delle soste del Flyover). */
   photos?: { img: CanvasImageSource & { width: number; height: number } }[];
+  /** Pannello in basso con statistiche e profilo (predefinito: sì). */
+  showStats?: boolean;
 }
 
 /** Disegna l'overlay su un canvas di dimensioni W×H (in pixel reali). */
@@ -87,11 +89,12 @@ export function drawOverlay(
   top.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = top;
   ctx.fillRect(0, 0, W, 260 * s + inset.top);
-  const bh = 430 * s + inset.bottom;
+  const showStats = o.showStats !== false;
+  const bh = (showStats ? 430 : 90) * s + inset.bottom;
   const bot = ctx.createLinearGradient(0, H - bh, 0, H);
   bot.addColorStop(0, 'rgba(0,0,0,0)');
-  bot.addColorStop(0.45, 'rgba(0,0,0,0.5)');
-  bot.addColorStop(1, 'rgba(0,0,0,0.75)');
+  bot.addColorStop(0.45, showStats ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)');
+  bot.addColorStop(1, showStats ? 'rgba(0,0,0,0.75)' : 'rgba(0,0,0,0.45)');
   ctx.fillStyle = bot;
   ctx.fillRect(0, H - bh, W, bh);
 
@@ -147,7 +150,7 @@ export function drawOverlay(
   }
   const colW = (W - pad * 2) / stats.length;
   const sy = H - 70 * s - inset.bottom;
-  stats.forEach(([label, val], i) => {
+  if (showStats) stats.forEach(([label, val], i) => {
     const x = pad + i * colW;
     ctx.font = font(600, 24);
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
@@ -159,7 +162,7 @@ export function drawOverlay(
 
   // profilo altimetrico
   const ph = 120 * s;
-  drawProfile(
+  if (showStats) drawProfile(
     ctx, pad, sy - 110 * s - ph, W - pad * 2, ph,
     o.prep.pts.map((p) => p.d), o.prep.ele, fi.progress,
     { line: 'rgba(255,255,255,0.9)', fill: 'rgba(255,255,255,0.18)', done: 'rgba(0,180,255,0.75)', dot: true },

@@ -354,3 +354,5 @@ body.playing .friend { display: none; }
 .act-seg button { font-size: 14px; }
 .filters .act-sel { flex: 0 0 auto; width: auto; max-width: 34%; }
 #dExtra { margin: -2px 0 8px; font-size: 13px; }
+.auto-pause { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0 8px; }
+.auto-pause input { accent-color: var(--accent); }

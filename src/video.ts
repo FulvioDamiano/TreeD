@@ -3,8 +3,10 @@
 // Così il video è fluido anche se il telefono è lento o la rete è lenta.
 import * as maplibregl from 'maplibre-gl';
 import {
-  BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeVideo,
+  AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeVideo,
+  getFirstEncodableAudioCodec, type AudioCodec,
 } from 'mediabunny';
+import { MUSIC_RATE, prepareMusic, sliceAudio } from './music';
 import { Flyover, type FlyPrep } from './flyover';
 import { drawOverlay, type OverlayData } from './overlay';
 import { addTrackLayers, addVectorBase, buildStyle, setAnimating, setTrack, type LayerPrefs } from './mapstyle';
@@ -16,11 +18,17 @@ export interface RenderOptions {
   speed: number;
   /** Avanzamenti (0..1) delle foto su cui fermarsi. */
   holds?: number[];
+  /** Musica di sottofondo (file audio scelto dall'utente). */
+  music?: Blob | null;
 }
 
 export interface RenderResult {
   blob: Blob;
   ext: 'mp4' | 'webm';
+  /** Musica richiesta ma non inserita: motivo (il video è stato creato senza audio). */
+  musicError?: string;
+  /** Codec audio usato, se c'è la musica. */
+  audioCodec?: AudioCodec;
 }
 
 export interface RenderHandle {
@@ -107,9 +115,36 @@ export function renderVideo(
       });
       const source = new CanvasSource(comp, { codec: fmt.codec, quality: QUALITY_HIGH, keyFrameInterval: 2 });
       output.addVideoTrack(source, { frameRate: opts.fps });
-      await output.start();
 
+      // musica: se qualcosa non va, il video si fa lo stesso (senza audio) e lo si segnala
       const frames = Math.ceil(fly.duration * opts.fps);
+      let music: AudioBuffer | null = null, audio: AudioBufferSource | null = null, audioCodec: AudioCodec | undefined, musicError: string | undefined;
+      if (opts.music) {
+        try {
+          onProgress(0, 'Preparo la musica…');
+          const codecs: AudioCodec[] = fmt.ext === 'mp4' ? ['aac', 'opus'] : ['opus', 'vorbis'];
+          audioCodec = (await getFirstEncodableAudioCodec(codecs, { numberOfChannels: 2, sampleRate: MUSIC_RATE, quality: QUALITY_HIGH })) ?? undefined;
+          if (!audioCodec) throw new Error('questo dispositivo non sa codificare l\'audio');
+          music = await prepareMusic(opts.music, frames / opts.fps);
+          audio = new AudioBufferSource({ codec: audioCodec, quality: QUALITY_HIGH });
+          output.addAudioTrack(audio);
+        } catch (e: any) {
+          music = null; audio = null; audioCodec = undefined;
+          musicError = String(e?.message ?? e);
+        }
+      }
+      await output.start();
+      let audioUpTo = 0;
+      const feedAudio = async (until: number) => {
+        if (!audio || !music) return;
+        while (audioUpTo < until) {
+          const next = Math.min(until, audioUpTo + 1);
+          const chunk = sliceAudio(music, audioUpTo, next);
+          audioUpTo = next;
+          if (chunk) await audio.add(chunk);
+        }
+      };
+
       const mapCanvas = map.getCanvas();
       for (let f = 0; f < frames; f++) {
         if (cancelled) { await output.cancel(); throw new Error('cancelled'); }
@@ -120,12 +155,15 @@ export function renderVideo(
         const fadeIn = Math.min(1, t / 1.2);
         drawOverlay(ctx, W, H, overlay, info, fadeIn);
         await source.add(t, 1 / opts.fps);
+        // audio un secondo avanti rispetto al video: i due flussi restano intrecciati
+        await feedAudio(Math.min(frames / opts.fps, Math.ceil(t + 1)));
         if (f % 3 === 0) onProgress(f / frames, `Fotogramma ${f + 1} di ${frames}`);
       }
+      await feedAudio(frames / opts.fps);
       onProgress(1, 'Finalizzo il video…');
       await output.finalize();
       const buf = (output.target as BufferTarget).buffer!;
-      return { blob: new Blob([buf], { type: fmt.ext === 'mp4' ? 'video/mp4' : 'video/webm' }), ext: fmt.ext };
+      return { blob: new Blob([buf], { type: fmt.ext === 'mp4' ? 'video/mp4' : 'video/webm' }), ext: fmt.ext, musicError, audioCodec };
     } finally {
       map.remove();
       stage.innerHTML = '';
