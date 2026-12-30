@@ -251,12 +251,20 @@ function schedule() { clearTimeout(timer); timer = setTimeout(refresh, 700); }
 
 let onWarn: ((m: string) => void) | undefined;
 
-/** Attiva/disattiva il livello. */
-export function setPoiLayer(on: boolean) {
-  enabled = on;
+/** Rifugi, bivacchi e cime. */
+export function setPoiLayer(on: boolean) { huts = on; update(); }
+/** Fontane: interruttore a parte (sono tantissime e coprono la mappa). */
+export function setWaterLayer(on: boolean) { water = on; update(); }
+
+let huts = false, water = false;
+function update() {
+  enabled = huts || water;
   if (!M) return;
-  if (on) { ensureLayers(); schedule(); }
-  for (const id of LAYERS) if (M.getLayer(id)) M.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  if (enabled) { ensureLayers(); schedule(); }
+  applyVisibility();
+}
+function applyVisibility() {
+  for (const id of LAYERS) if (M?.getLayer(id)) M.setLayoutProperty(id, 'visibility', (id === 'poi-water' ? water : huts) ? 'visible' : 'none');
 }
 
 /** Collega il livello alla mappa; onPick riceve il punto toccato. */
@@ -280,8 +288,9 @@ export function initPoi(map: maplibregl.Map, opts: { onPick: (p: Poi) => void; w
     map.removeSource('poi');
     ensureLayers();
     paint();
+    applyVisibility();
   });
-  if (enabled) setPoiLayer(true);
+  update();
 }
 
 /** Punto (rifugio, bivacco, cima, fontana) disegnato sotto il tocco, se c'è. */

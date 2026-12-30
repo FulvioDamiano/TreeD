@@ -1,7 +1,7 @@
 // Informazioni di montagna sulla mappa: rifugi/bivacchi/fontane/cime (OSM), meteo e valanghe nel punto.
 // Collega i comandi del menu livelli (#chkPoi, #btnWeatherHere) senza toccare il resto dell'interfaccia.
 import type * as maplibregl from 'maplibre-gl';
-import { initPoi, poiDetails, setPoiLayer, POI_ICON, POI_LABEL, POI_CREDIT, type Poi } from './poi';
+import { setWaterLayer, initPoi, poiDetails, setPoiLayer, POI_ICON, POI_LABEL, POI_CREDIT, type Poi } from './poi';
 import { centerWeatherHtml, WEATHER_CREDIT } from './weather';
 import { isPlanning, planFromPlace } from './navUI';
 import { sampleElevations } from './dem';
@@ -30,10 +30,21 @@ export function initMountain(D: Deps) {
     chk.addEventListener('change', () => {
       localStorage.setItem('poiLayer', chk.checked ? '1' : '0');
       setPoiLayer(chk.checked);
-      if (chk.checked && map.getZoom() < 12) D.toast('Avvicinati alla mappa per vedere rifugi e fontane');
+      if (chk.checked && map.getZoom() < 12) D.toast('Avvicinati alla mappa per vedere rifugi e cime');
+    });
+  }
+  const chkW = document.getElementById('chkWater') as HTMLInputElement | null;
+  const onW = localStorage.getItem('waterLayer') === '1';
+  if (chkW) {
+    chkW.checked = onW;
+    chkW.addEventListener('change', () => {
+      localStorage.setItem('waterLayer', chkW.checked ? '1' : '0');
+      setWaterLayer(chkW.checked);
+      if (chkW.checked && map.getZoom() < 13) D.toast('Avvicinati alla mappa per vedere le fontane');
     });
   }
   D.mapReady.then(() => {
+    setWaterLayer(onW);
     initPoi(map, { onPick: (p) => { if (!isPlanning()) openPoi(D, p); }, warn: (m) => D.toast(m, 4500) });
     setPoiLayer(on);
   });
