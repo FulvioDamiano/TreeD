@@ -89,9 +89,10 @@
     <!-- ELENCO -->
     <div id="panel-list" class="panel hidden">
       <label class="btn primary block">
-        ⬆ Importa file GPX
-        <input id="fileGpx" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml,*/*" hidden />
+        ⬆ Importa traccia (GPX, FIT, Garmin)
+        <input id="fileGpx" type="file" multiple accept=".gpx,.fit,.tcx,.zip,application/gpx+xml,application/vnd.ant.fit,application/zip,application/xml,text/xml,*/*" hidden />
       </label>
+      <button id="btnGarminHelp" type="button" class="menu-link import-help">⌚ Come prendere le tracce dal Garmin</button>
       <ul id="trackList" class="track-list"></ul>
     </div>
 

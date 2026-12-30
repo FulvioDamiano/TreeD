@@ -6,7 +6,7 @@ import {
   bounds, computeStats, cumulative, cumulativeGain, dist, fmtDate, fmtDist, fmtDur, fmtEle, resample,
   type TrackMeta, type TrackPoint,
 } from './geo';
-import { parseGpx, toGpx } from './gpx';
+import { toGpx } from './gpx';
 import { deleteTrack, getState, getTrack, listTracks, saveTrack, setState } from './db';
 import { sampleElevations } from './dem';
 import {
@@ -30,6 +30,7 @@ import { feed as groupFeed, groupOpened, initGroups } from './groupUI';
 import { hideTrackPhotos, initPhotos, photosForFlyover, showTrackPhotos } from './photos';
 import { initTripPhotos, offerTripPhotos, updateTripPhotosButton } from './tripPhotos';
 import { deletePhotosOf } from './db';
+import { initImport } from './importUI';
 import { feed as navFeed, initNav, navOnTab, navRecordingChanged, resumeNav, routeFromPoints } from './navUI';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -74,8 +75,17 @@ function busy(msg: string | null) {
 }
 /** Finestre in coda: una seconda richiesta aspetta che la prima sia chiusa (prima la sostituiva, bloccandola). */
 let dialogQueue: Promise<unknown> = Promise.resolve();
+let dialogWaiting = 0;
 function dialog(html: string, buttons: { id: string; label: string; cls?: string }[]): Promise<{ id: string; box: HTMLElement }> {
-  const p = dialogQueue.then(() => showDialog(html, buttons));
+  // nessuna finestra aperta né in coda: mostrala subito (in modo sincrono), così chi aggancia
+  // eventi ai campi subito dopo la chiamata (askTrackInfo, zona offline) li trova già nel DOM
+  if (!dialogWaiting && $('dialog').classList.contains('hidden')) {
+    const p = showDialog(html, buttons);
+    dialogQueue = p.catch(() => {});
+    return p;
+  }
+  dialogWaiting++;
+  const p = dialogQueue.then(() => { dialogWaiting--; return showDialog(html, buttons); });
   dialogQueue = p.catch(() => {});
   return p;
 }
@@ -317,7 +327,7 @@ async function askTrackInfo(title: string, points: TrackPoint[], when: number, c
   const auto = (a: Activity) => `${ACT[a].name} ${fmtDate(when)}`;
   const p = dialog(`<h3>${title}</h3>
     <div class="seg act-seg">${ACTIVITIES.map((a) => `<button type="button" data-a="${a}" class="${a === act ? 'active' : ''}">${ACT[a].icon} ${ACT[a].label}</button>`).join('')}</div>
-    <input type="text" id="nameInput" value="${escapeHtml(cur?.name ?? auto(act))}" maxlength="80" />`,
+    <input type="text" id="nameInput" value="${escapeHtml(cur?.name || auto(act))}" maxlength="80" />`,
     [{ id: 'cancel', label: 'Annulla' }, { id: 'ok', label: 'Salva', cls: 'primary' }]);
   const box = $('dialog').querySelector('.dialog-box') as HTMLElement;
   const input = box.querySelector('#nameInput') as HTMLInputElement;
@@ -353,21 +363,8 @@ async function storeTrack(name: string, points: TrackPoint[], source: 'rec' | 'g
   }
 }
 
-$<HTMLInputElement>('fileGpx').addEventListener('change', async (e) => {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
-  try {
-    const { name, points } = parseGpx(await file.text(), file.name.replace(/\.gpx$/i, ''));
-    const act = guessActivity(points);
-    const id = await storeTrack(name, points, 'gpx', act);
-    toast(`Importato come ${ACT[act].icon} ${ACT[act].label}: puoi cambiarlo con ✎`, 4000);
-    openTrack(id);
-  } catch (err: any) {
-    toast(err?.message ?? 'Errore durante l\'importazione');
-  }
-});
+// import di GPX/FIT/TCX/ZIP (anche più file, "Apri con" e Condividi su Android): vedi importUI.ts
+initImport({ dialog, toast, escapeHtml, busy, askTrackInfo, storeTrack, openTrack, showList: () => showTab('list') });
 
 // ---------------- elenco ----------------
 async function refreshList() {
