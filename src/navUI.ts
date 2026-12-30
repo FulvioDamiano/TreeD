@@ -59,16 +59,63 @@ function statsHtml(s: Route['stats'], bike = false) {
 }
 
 // ---------------- elenco ----------------
+const routeRow = (r: Route) => `<li data-id="${r.id}"><b>${D.escapeHtml(r.name)}</b>
+    <span>${fmtDist(r.stats.distance)} · D+ ${Math.round(r.stats.gain)} m · ~${fmtHours(r.stats.time)}${nav?.route.id === r.id ? ' · <em class="nav-on">in navigazione</em>' : ''}</span></li>`;
+
 export async function refreshRoutes() {
   const ul = $('routeList');
-  const routes = await listRoutes();
-  if (!routes.length) {
+  const all = await listRoutes();
+  const pick = $('btnRoutePick');
+  pick.classList.toggle('hidden', all.length <= 3);
+  pick.textContent = `Scegli percorso (${all.length})`;
+  if (!all.length) {
     ul.innerHTML = '<li class="empty">Nessun percorso. Creane uno toccando la mappa, importa un GPX o usa “Segui” su una traccia registrata.</li>';
     return;
   }
-  ul.innerHTML = routes.map((r) => `<li data-id="${r.id}"><b>${D.escapeHtml(r.name)}</b>
-    <span>${fmtDist(r.stats.distance)} · D+ ${Math.round(r.stats.gain)} m · ~${fmtHours(r.stats.time)}${nav?.route.id === r.id ? ' · <em class="nav-on">in navigazione</em>' : ''}</span></li>`).join('');
+  // gli ultimi tre, con quello in navigazione sempre in cima
+  const active = nav ? all.find((r) => r.id === nav!.route.id) : undefined;
+  const routes = (active ? [active, ...all.filter((r) => r !== active)] : all).slice(0, 3);
+  ul.innerHTML = routes.map(routeRow).join('');
   ul.querySelectorAll<HTMLLIElement>('li[data-id]').forEach((li) => li.addEventListener('click', () => openRoute(li.dataset.id!)));
+}
+
+// ---------------- scegli percorso (pagina con tutti, cerca e filtri) ----------------
+let pickAll: Route[] = [];
+let pickHist = false;
+async function openPicker() {
+  pickAll = await listRoutes();
+  ($('rpText') as HTMLInputElement).value = '';
+  $('routePick').classList.remove('hidden');
+  history.pushState({ treed: 'pick' }, ''); pickHist = true;
+  renderPicker();
+}
+function closePicker(fromPop = false) {
+  $('routePick').classList.add('hidden');
+  if (pickHist && !fromPop) { pickHist = false; history.back(); }
+  pickHist = false;
+}
+function renderPicker() {
+  const q = ($('rpText') as HTMLInputElement).value.trim().toLowerCase();
+  const type = ($('rpType') as HTMLSelectElement).value;
+  const len = ($('rpLen') as HTMLSelectElement).value;
+  const list = pickAll.filter((r) => {
+    const km = r.stats.distance / 1000;
+    return (!q || r.name.toLowerCase().includes(q)) &&
+      (type === 'all' || (r.profile ?? 'hiking-mountain') === type) &&
+      (len === 'all' || (len === 's' ? km <= 8 : len === 'm' ? km > 8 && km <= 15 : km > 15));
+  });
+  const ul = $('rpList');
+  ul.innerHTML = list.length ? list.map((r) => `<li data-id="${r.id}"><b>${D.escapeHtml(r.name)}</b><span>${fmtDist(r.stats.distance)} · D+ ${Math.round(r.stats.gain)} m</span></li>`).join('')
+    : '<li class="empty">Nessun percorso trovato.</li>';
+  ul.querySelectorAll<HTMLLIElement>('li[data-id]').forEach((li) => li.addEventListener('click', () => { closePicker(); void openRoute(li.dataset.id!); }));
+}
+function initPicker() {
+  $('btnRoutePick').addEventListener('click', () => void openPicker());
+  $('btnRpBack').addEventListener('click', () => closePicker());
+  $('rpText').addEventListener('input', renderPicker);
+  $('rpType').addEventListener('change', renderPicker);
+  $('rpLen').addEventListener('change', renderPicker);
+  window.addEventListener('popstate', () => { if (pickHist && !$('routePick').classList.contains('hidden')) closePicker(true); });
 }
 
 // ---------------- dettaglio ----------------
@@ -765,6 +812,7 @@ function initSearch() {
 // ---------------- avvio ----------------
 export function initNav(deps: Deps) {
   D = deps;
+  initPicker();
   const { map } = deps;
 
   // tocco sulla mappa durante la pianificazione: su una tappa la toglie, altrove aggiunge

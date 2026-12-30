@@ -261,7 +261,7 @@ b, strong { font-weight: 650; }
 .dialog-box p { color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
 .dialog-box p b { color: var(--text); }
 .dialog-box input[type=text], .gr-form input, .profile-fields input, .search-box input, .form input, .form textarea,
-.filters select, .filters input, .lv-form select, .lv-form input, .form select {
+.filters select, .filters input, .lv-form select, .lv-form input, .form select, .rp-search {
   background: var(--field); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
   min-height: 46px; padding: 10px 12px; font-size: 16px; outline: none; transition: border-color .15s, box-shadow .15s; }
 .dialog-box input[type=text] { width: 100%; margin-bottom: 14px; }
@@ -754,3 +754,14 @@ body.recording.home .rec-card { display: block; }
 body.tall-sheet .fab { display: none; }
 .track-list li.list-more { background: none; padding: 2px 0; min-height: 0; cursor: default; }
 .track-list li.list-more::after { display: none; }
+
+/* Scegli percorso */
+#btnRoutePick { margin-top: 8px; }
+.rp-search { width: 100%; margin-bottom: 8px; font-size: 16px; padding: 11px 12px; }
+.rp-list { list-style: none; margin: 4px 0 0; padding: 0; background: var(--card); border-radius: var(--r); overflow: hidden; }
+.rp-list li { padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.rp-list li:last-child { border-bottom: 0; }
+.rp-list li:active { background: var(--card-2); }
+.rp-list li b { display: block; font-size: 15.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-list li span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rp-list .empty { color: var(--muted); text-align: center; cursor: default; }
