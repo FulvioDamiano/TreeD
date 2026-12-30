@@ -1,6 +1,7 @@
 // Informazioni di montagna sulla mappa: rifugi/bivacchi/fontane/cime (OSM), meteo e valanghe nel punto.
 // Collega i comandi del menu livelli (#chkPoi, #btnWeatherHere) senza toccare il resto dell'interfaccia.
 import type * as maplibregl from 'maplibre-gl';
+import { attachSearch, placeName } from './search';
 import { setWaterLayer, initPoi, poiDetails, setPoiLayer, POI_ICON, POI_LABEL, POI_CREDIT, type Poi } from './poi';
 import { centerWeatherHtml, WEATHER_CREDIT } from './weather';
 import { isPlanning, planFromPlace } from './navUI';
@@ -9,7 +10,7 @@ import { sampleElevations } from './dem';
 interface Deps {
   map: maplibregl.Map;
   mapReady: Promise<void>;
-  dialog: (html: string, buttons: { id: string; label: string; cls?: string }[]) => Promise<{ id: string; box: HTMLElement }>;
+  dialog: (html: string, buttons: { id: string; label: string; cls?: string }[], onOpen?: (box: HTMLElement) => void) => Promise<{ id: string; box: HTMLElement }>;
   toast: (m: string, ms?: number) => void;
   escapeHtml: (s: string) => string;
 }
@@ -51,16 +52,35 @@ export function initMountain(D: Deps) {
 
   initDangerLayer(D);
 
-  document.getElementById('btnWeatherHere')?.addEventListener('click', async () => {
+  document.getElementById('btnWeatherHere')?.addEventListener('click', () => {
     document.getElementById('layersMenu')?.classList.add('hidden');
     const c = map.getCenter();
-    const p = { lat: c.lat, lon: c.lng };
-    D.toast('Carico meteo e bollettino…', 2000);
+    void openWeather(D, { lat: c.lat, lon: c.lng }, null);
+  });
+}
+
+/** Meteo per un punto: dice il nome del posto e si può cambiare cercandone un altro. */
+function openWeather(D: Deps, p: { lat: number; lon: number }, name: string | null) {
+  void D.dialog(`<h3 id="wxTitle">Meteo · ${name ? D.escapeHtml(name) : 'centro della mappa'}</h3>
+    <div class="search-box wx-search"><input id="wxSearch" type="search" placeholder="Cambia luogo: paese, rifugio, cima…" aria-label="Cerca un altro luogo" autocomplete="off" enterkeyhint="search" />
+    <ul id="wxResults" class="search-results hidden"></ul></div>
+    <div id="wxBody"><p class="muted">Carico meteo e bollettino…</p></div>`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }], (box) => {
+  const title = box.querySelector<HTMLElement>('#wxTitle')!, body = box.querySelector<HTMLElement>('#wxBody')!;
+  let seq = 0;
+  const load = async (q: { lat: number; lon: number }, n: string | null) => {
+    const my = ++seq;
+    body.innerHTML = '<p class="muted">Carico meteo e bollettino…</p>';
+    if (n) title.textContent = `Meteo · ${n}`;
+    else void placeName(q).then((pn) => { if (my === seq && pn) title.textContent = `Meteo · ${pn}`; }).catch(() => {});
     let html: string;
-    try { html = await centerWeatherHtml(p); } catch {
+    try { html = await centerWeatherHtml(q); } catch {
       html = `<p>${navigator.onLine ? 'Meteo non disponibile al momento.' : 'Meteo non disponibile offline.'}</p>`;
     }
-    D.dialog(`<h3>Meteo al centro della mappa</h3>${html}`, [{ id: 'ok', label: 'Chiudi', cls: 'primary' }]);
+    if (my === seq) body.innerHTML = html;
+  };
+  attachSearch(box.querySelector<HTMLInputElement>('#wxSearch')!, box.querySelector<HTMLElement>('#wxResults')!,
+    (pl) => void load({ lat: pl.lat, lon: pl.lon }, pl.name), () => p, D.escapeHtml);
+  void load(p, name);
   });
 }
 

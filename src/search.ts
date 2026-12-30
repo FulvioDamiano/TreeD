@@ -233,3 +233,22 @@ export function attachSearch(
   });
   return { close };
 }
+
+/** Nome del posto (paese, con la provincia) per un punto: Nominatim reverse. Null se non trovato. */
+export async function placeName(p: { lat: number; lon: number }): Promise<string | null> {
+  const wait = lastNominatim + 1100 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastNominatim = Date.now();
+  const u = new URL('https://nominatim.openstreetmap.org/reverse');
+  u.searchParams.set('lat', p.lat.toFixed(5));
+  u.searchParams.set('lon', p.lon.toFixed(5));
+  u.searchParams.set('format', 'jsonv2');
+  u.searchParams.set('zoom', '14');
+  u.searchParams.set('accept-language', 'it');
+  const js = await fetchJson(u, new AbortController().signal, 8000);
+  const a = js?.address ?? {};
+  const town = a.village || a.town || a.city || a.hamlet || a.municipality || a.suburb || js?.name;
+  if (!town) return null;
+  const prov = (a['ISO3166-2-lvl6'] as string | undefined)?.split('-')[1];
+  return prov && /^[A-Z]{2}$/.test(prov) ? `${town} (${prov})` : town;
+}
