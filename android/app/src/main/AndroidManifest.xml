@@ -22,8 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Apri con TreeD": tracce GPX/FIT/TCX e ZIP di Garmin Connect.
-                 I file da Download/Files spesso arrivano come octet-stream: TreeD li riconosce dal contenuto. -->
+            <!-- "Apri con TreeD": solo i tipi che TreeD legge davvero (GPX, FIT, TCX).
+                 Scelta (v0.5): niente application/zip né application/octet-stream "nudi" in VIEW,
+                 altrimenti TreeD compare in "Apri con" per QUALSIASI zip o file sconosciuto.
+                 - octet-stream: accettato solo se il percorso finisce in .gpx/.fit/.tcx (pathPattern;
+                   funziona coi provider che espongono il nome, es. file:// e molti file manager).
+                 - ZIP di Garmin Connect ("Esporta originale"): il nome è solo un numero + .zip,
+                   quindi non c'è un'estensione specifica da filtrare. Restano supportati con
+                   Condividi → TreeD (filtro SEND sotto) e con Importa nell'app (scelta file). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -36,12 +42,39 @@
                 <data android:mimeType="application/vnd.ant.fit" />
                 <data android:mimeType="application/fit" />
                 <data android:mimeType="application/x-fit" />
-                <data android:mimeType="application/zip" />
-                <data android:mimeType="application/x-zip-compressed" />
-                <data android:mimeType="application/octet-stream" />
             </intent-filter>
 
-            <!-- Condividi → TreeD (uno o più file). Niente text/xml o */*: non compare in ogni menu Condividi. -->
+            <!-- octet-stream con estensione di traccia (pathPattern richiede scheme e host) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.gpx" />
+                <data android:pathPattern=".*\\..*\\.gpx" />
+                <data android:pathPattern=".*\\..*\\..*\\.gpx" />
+                <data android:pathPattern=".*\\.GPX" />
+                <data android:pathPattern=".*\\..*\\.GPX" />
+                <data android:pathPattern=".*\\..*\\..*\\.GPX" />
+                <data android:pathPattern=".*\\.fit" />
+                <data android:pathPattern=".*\\..*\\.fit" />
+                <data android:pathPattern=".*\\..*\\..*\\.fit" />
+                <data android:pathPattern=".*\\.FIT" />
+                <data android:pathPattern=".*\\..*\\.FIT" />
+                <data android:pathPattern=".*\\..*\\..*\\.FIT" />
+                <data android:pathPattern=".*\\.tcx" />
+                <data android:pathPattern=".*\\..*\\.tcx" />
+                <data android:pathPattern=".*\\..*\\..*\\.tcx" />
+                <data android:pathPattern=".*\\.TCX" />
+                <data android:pathPattern=".*\\..*\\.TCX" />
+                <data android:pathPattern=".*\\..*\\..*\\.TCX" />
+            </intent-filter>
+
+            <!-- Condividi → TreeD (uno o più file). Niente text/xml, octet-stream o */*: non compare in ogni
+                 menu Condividi. application/zip resta solo qui, per gli ZIP di Garmin Connect condivisi
+                 esplicitamente (TreeD controlla il contenuto e scarta gli zip senza tracce). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -55,7 +88,6 @@
                 <data android:mimeType="application/x-fit" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
-                <data android:mimeType="application/octet-stream" />
             </intent-filter>
 
         </activity>

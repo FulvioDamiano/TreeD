@@ -338,13 +338,15 @@ export function setHead(map: maplibregl.Map, p: { lat: number; lon: number } | n
 }
 
 /** Percorso pianificato e relative tappe (inizio bianca, fine rossa, intermedie gialle; il verde è la posizione). */
-export function setRoute(map: maplibregl.Map, pts: { lat: number; lon: number }[] | null, waypoints: { lat: number; lon: number }[] = []) {
+/** Percorso e tappe. Con `loop` (anello) l'ultima tappa non è l'arrivo: niente marcatore rosso,
+ *  la partenza (bianca) vale anche come arrivo. */
+export function setRoute(map: maplibregl.Map, pts: { lat: number; lon: number }[] | null, waypoints: { lat: number; lon: number }[] = [], loop = false) {
   (map.getSource('route') as GeoJSONSource | undefined)?.setData(pts && pts.length > 1 ? lineFeature(pts) : EMPTY);
   (map.getSource('routepts') as GeoJSONSource | undefined)?.setData({
     type: 'FeatureCollection',
     features: waypoints.map((w, i) => ({
       type: 'Feature',
-      properties: { i, color: i === 0 ? '#ffffff' : i === waypoints.length - 1 && i > 0 ? '#ef4444' : '#fde68a' },
+      properties: { i, color: i === 0 ? '#ffffff' : i === waypoints.length - 1 && i > 0 && !loop ? '#ef4444' : '#fde68a' },
       geometry: { type: 'Point', coordinates: [w.lon, w.lat] },
     })),
   });

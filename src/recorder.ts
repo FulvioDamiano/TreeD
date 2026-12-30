@@ -4,6 +4,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { dist, type TrackPoint } from './geo';
+import { liftRanges } from './activity';
 import { getState, setState } from './db';
 
 export const BG = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
@@ -38,8 +39,12 @@ export class Recorder {
   points: TrackPoint[] = [];
   state: RecState = 'idle';
   startedAt = 0;
-  /** Pausa automatica attivabile (impostazione). */
+  /** Pausa automatica attivabile (impostazione). Vale solo per trekking e bici: */
   autoPause = true;
+  /** …sullo sci no (code agli impianti, soste in pista): diventa vero appena la traccia
+   *  in corso mostra una risalita in impianto, e da lì la pausa automatica resta spenta. */
+  skiDetected = false;
+  private skiCheckAt = 0;
   /** In pausa automatica: il GPS resta acceso per accorgersi della ripartenza. */
   autoPaused = false;
   private recent: RecentFix[] = [];
@@ -80,6 +85,8 @@ export class Recorder {
     this.points = resume?.points ?? [];
     this.startedAt = resume?.startedAt ?? Date.now();
     this.activeMs = resume?.activeMs ?? 0;
+    this.skiDetected = false;
+    this.skiCheckAt = 0;
     this.resetAuto();
     if (resume?.paused) {
       // era in pausa quando l'app è stata chiusa: resta in pausa (GPS spento)
@@ -172,8 +179,20 @@ export class Recorder {
     if (!on && this.autoPaused) this.leaveAuto(Date.now());
   }
 
+  /** La traccia in corso è una sciata? (controllo al massimo una volta al minuto) */
+  private checkSki(now: number) {
+    if (this.skiDetected || now - this.skiCheckAt < 60_000) return;
+    this.skiCheckAt = now;
+    if (this.points.length >= 10 && liftRanges(this.points).length > 0) this.skiDetected = true;
+  }
+
   private autoCheck(f: RecentFix | null) {
     const now = f?.t ?? Date.now();
+    this.checkSki(now);
+    if (this.skiDetected) {
+      if (this.autoPaused) this.leaveAuto(now);
+      return;
+    }
     if (this.autoPaused) {
       if (!f || !this.anchor) return;
       // ripartenza: due posizioni di fila lontane dal punto della sosta

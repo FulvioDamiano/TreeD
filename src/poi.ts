@@ -284,6 +284,15 @@ export function initPoi(map: maplibregl.Map, opts: { onPick: (p: Poi) => void; w
   if (enabled) setPoiLayer(true);
 }
 
+/** Punto (rifugio, bivacco, cima, fontana) disegnato sotto il tocco, se c'è. */
+export function poiAt(map: maplibregl.Map, pt: { x: number; y: number }): Poi | null {
+  if (!enabled) return null;
+  const layers = LAYERS.filter((id) => map.getLayer(id));
+  if (!layers.length) return null;
+  const f = map.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers })[0];
+  return (f && shown.get(String(f.properties?.id))) || null;
+}
+
 /** Righe di dettaglio per la scheda del punto. */
 export function poiDetails(p: Poi, esc: (s: string) => string): string {
   const t = p.tags;
